@@ -342,5 +342,12 @@ txAct('cancelOrderItem', { orderItemId: txItem.id })
 check('refund uses original total despite GST change', txOrder.refundedAmount === txOrder.total)
 throws('cancelled order cannot be paid again', () => txAct('payOrder', { orderId: txOrder.id }), 'closed')
 
+const previousToken = txEntry.sessionToken
+txAct('renewSession', { entryId: txEntry.id })
+check('renewal replaces the old personal token', txEntry.sessionToken !== previousToken)
+throws('old personal token rejected', () => txAct('openSession', { session: previousToken }), 'not valid')
+txEntry.status = 'completed'
+throws('completed visit cannot renew QR', () => txAct('renewSession', { entryId: txEntry.id }), 'active visits')
+
 console.log(`\n${passed} passed, ${failed} failed`)
 process.exit(failed ? 1 : 0)
