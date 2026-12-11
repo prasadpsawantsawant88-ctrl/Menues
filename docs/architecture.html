@@ -1,0 +1,867 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DineFlow: solution architecture and technology selection</title>
+<style>
+:root{
+  --paper:#fafbfa; --ink:#14262b; --ink2:#46595e; --rule:#cfdadb; --wash:#eef3f3;
+  --teal:#0b6e6e; --tealw:#dcefee; --amber:#8a5200; --amberw:#fff0cf; --rose:#9d2446; --rosew:#fbe4ea;
+  --code:#e6ecee; --gold:#e0a526;
+  --serif:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;
+  --sans:"Avenir Next","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+html{scroll-padding-top:1rem;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{margin:0;background:var(--paper);color:var(--ink);font:16.5px/1.68 var(--serif)}
+a{color:var(--teal)}
+a:focus-visible,summary:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.layout{display:grid;grid-template-columns:268px minmax(0,1fr);max-width:1260px;margin:0 auto}
+nav.toc{position:sticky;top:0;align-self:start;height:100vh;overflow:auto;padding:1.4rem 1rem 2rem 1.3rem;border-right:1px solid var(--rule);font:13.5px/1.35 var(--sans)}
+nav.toc .brand{font:700 15px/1.2 var(--sans);margin:0 0 .2rem}
+nav.toc .sub{color:var(--ink2);margin:0 0 1rem;font-size:12.5px}
+nav.toc ol{list-style:none;margin:0;padding:0}
+nav.toc li{margin:0}
+nav.toc a{display:block;padding:.28rem .5rem;margin:0 -.5rem;color:var(--ink);text-decoration:none;border-radius:3px}
+nav.toc a:hover{background:var(--wash)}
+nav.toc a span.n{display:inline-block;width:1.7rem;color:var(--teal);font-weight:700}
+nav.toc .other{margin-top:1rem;padding-top:.8rem;border-top:1px solid var(--rule)}
+main{padding:2.2rem 2.6rem 5rem;min-width:0}
+main>section,main>header,main>div.wrapper{max-width:900px}
+h1,h2,h3,h4{font-family:var(--serif);line-height:1.2;margin:0}
+h2{font-size:1.9rem;letter-spacing:-.01em}
+h3{font-size:1.28rem;margin:2.1rem 0 .6rem}
+h4{font:700 1rem var(--sans);margin:1.4rem 0 .4rem}
+p,ul,ol,dl{margin:.7rem 0;max-width:70ch}
+li{margin:.25rem 0}
+code{font:.86em var(--mono);background:var(--code);padding:.08em .35em;border-radius:3px;overflow-wrap:anywhere}
+pre{font:12.5px/1.5 var(--mono);background:var(--code);padding:.8rem 1rem;overflow:auto;border-radius:4px}
+pre code{background:none;padding:0}
+
+.cover{margin:0 0 2.6rem;border:2px solid var(--ink);border-radius:6px;background:#fff;position:relative;overflow:hidden}
+.cover .stub{padding:1.6rem 1.8rem 1.4rem}
+.cover h1{font-size:2.55rem;letter-spacing:-.02em;margin:0 0 .5rem}
+.cover .lede{font-size:1.18rem;color:var(--ink2);margin:0;max-width:60ch}
+.cover .perf{border-top:2px dashed var(--ink);margin:0;position:relative}
+.cover .perf::before,.cover .perf::after{content:"";position:absolute;top:-11px;width:20px;height:20px;border-radius:50%;background:var(--paper);border:2px solid var(--ink)}
+.cover .perf::before{left:-12px}.cover .perf::after{right:-12px}
+.cover dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:.9rem 1.6rem;margin:0;padding:1.2rem 1.8rem 1.4rem;font:13.5px/1.4 var(--sans);max-width:none}
+.cover dt{color:var(--ink2);font-size:12.5px}
+.cover dd{margin:.1rem 0 0;font-weight:700}
+
+section{padding-top:1.2rem;margin-top:2.4rem;border-top:1px solid var(--rule)}
+.sec-head{display:grid;grid-template-columns:3.4rem 1fr;column-gap:.4rem;align-items:baseline;margin-bottom:.8rem;break-after:avoid}
+.sec-head .num{font:700 2.6rem/1 var(--serif);color:var(--teal);grid-row:1 / span 2}
+.sec-head .tag{font:600 12.5px/1.2 var(--sans);color:var(--teal);border-left:3px solid var(--teal);padding:.15rem .6rem;margin-top:.5rem;justify-self:start;background:var(--tealw)}
+
+.e{display:inline-block;font:700 11.5px/1 var(--sans);font-style:normal;padding:.28em .6em;border-radius:3px;white-space:nowrap;vertical-align:.08em}
+.e.s{background:var(--tealw);color:var(--teal)}
+.e.a{background:var(--amberw);color:var(--amber)}
+.e.n{background:var(--rosew);color:var(--rose)}
+.e.c{background:var(--ink);color:#fff}
+a.c{font:12px var(--sans);text-decoration:none;white-space:nowrap}
+a.c.w{color:var(--amber);border-bottom:1px dotted var(--amber)}
+a.c:hover{text-decoration:underline}
+
+.note,.warn,.stop{font:14.5px/1.55 var(--sans);padding:.8rem 1rem;margin:1.1rem 0;border-left:5px solid var(--teal);background:var(--tealw);max-width:78ch;break-inside:avoid}
+.note p,.warn p,.stop p{margin:.3rem 0;max-width:none}
+.warn{border-color:var(--amber);background:var(--amberw)}
+.stop{border-color:var(--rose);background:var(--rosew)}
+.stop strong:first-child,.warn strong:first-child,.note strong:first-child{display:block;margin-bottom:.15rem}
+
+.tw{overflow-x:auto;margin:1rem 0}
+table{border-collapse:collapse;width:100%;font:13.5px/1.45 var(--sans)}
+caption{text-align:left;font:700 13.5px var(--sans);padding:0 0 .4rem;color:var(--ink2)}
+th{background:var(--wash);text-align:left;border-bottom:2px solid var(--ink);padding:.5rem .6rem;vertical-align:bottom}
+td{padding:.5rem .6rem;border-bottom:1px solid var(--rule);vertical-align:top}
+td.k,th.k{white-space:nowrap}
+tbody tr:nth-child(even) td{background:#f6f9f9}
+td ul{margin:.1rem 0;padding-left:1.1rem}
+td p{margin:.2rem 0}
+.lv-good{background:var(--tealw)!important}
+.lv-mid{background:var(--amberw)!important}
+.lv-poor{background:var(--rosew)!important}
+td.sc{text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums}
+
+figure{margin:1.6rem 0}
+figure svg{width:100%;height:auto;display:block;background:#fff;border:1px solid var(--rule);border-radius:4px}
+figcaption{font:13px/1.45 var(--sans);color:var(--ink2);margin-top:.4rem;max-width:80ch}
+svg text{font-family:var(--sans)}
+
+.lane{fill:#fff;stroke:#cfdadb}.lane.alt{fill:#f3f7f7}
+.lane-l{font-size:12px;font-weight:700;fill:#14262b}
+.nd{fill:#fff;stroke:#14262b;stroke-width:1.2}
+.nd.a{fill:#dcefee;stroke:#0b6e6e}
+.nd.h{fill:#fff0cf;stroke:#8a5200}
+.nd.x{fill:#fbe4ea;stroke:#9d2446}
+.nd.d{fill:#eef3f3;stroke:#8a9a9d;stroke-dasharray:4 3}
+.nd.c{fill:#f7fafa;stroke:#14262b;stroke-width:1.6}
+.t{font-size:11.5px;fill:#14262b}.t.b{font-weight:700}.t.s{font-size:10.5px;fill:#46595e}.t.m{font-family:var(--mono);font-size:10.5px}
+svg .t.m{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+.ar{stroke:#14262b;stroke-width:1.4;fill:none;marker-end:url(#ah)}
+.ar.d{stroke-dasharray:5 4;stroke:#46595e;marker-end:url(#ahg)}
+.ln{stroke:#46595e;stroke-width:1.2;fill:none}
+
+dl.def{display:grid;grid-template-columns:minmax(9rem,max-content) 1fr;gap:.35rem 1.2rem;font:14px/1.5 var(--sans);max-width:none}
+dl.def dt{font-weight:700}dl.def dd{margin:0}
+ol.steps{counter-reset:s;list-style:none;padding:0;max-width:78ch}
+ol.steps>li{counter-increment:s;position:relative;padding:.1rem 0 .1rem 2.4rem;margin:.9rem 0}
+ol.steps>li::before{content:counter(s);position:absolute;left:0;top:.05rem;width:1.7rem;height:1.7rem;border-radius:50%;background:var(--teal);color:#fff;font:700 13px/1.7rem var(--sans);text-align:center}
+.legend{display:flex;flex-wrap:wrap;gap:.5rem 1.2rem;font:13px var(--sans);margin:.6rem 0}
+footer{margin-top:3rem;padding-top:1rem;border-top:1px solid var(--rule);font:13px var(--sans);color:var(--ink2)}
+
+@media (max-width:920px){
+  .layout{display:block}
+  nav.toc{position:static;height:auto;border-right:0;border-bottom:1px solid var(--rule)}
+  main{padding:1.4rem 1.1rem 4rem}
+  .cover h1{font-size:2rem}
+  .sec-head{grid-template-columns:2.6rem 1fr}.sec-head .num{font-size:2rem}
+  dl.def{grid-template-columns:1fr}
+}
+@page{size:A4;margin:15mm 13mm}
+@media print{
+  body{font-size:10.5pt;background:#fff}
+  .layout{display:block;max-width:none}
+  nav.toc{position:static;height:auto;border:0;padding:0;margin-bottom:1rem;break-after:page;font-size:10pt}
+  nav.toc ol{column-count:2;column-gap:2rem}
+  nav.toc li{break-inside:avoid}
+  main{padding:0}
+  main>section,main>header{max-width:none}
+  h2,h3,h4,caption{break-after:avoid}
+  figure,tr,.note,.warn,.stop,.cover{break-inside:avoid}
+  .tw{overflow:visible}
+  table{font-size:9pt}
+  a{color:inherit}
+  a.c{font-size:9pt}
+  #tech-selection,#s6-security{break-before:page}
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#14262b"/></marker>
+    <marker id="ahg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#46595e"/></marker>
+  </defs>
+</svg>
+<div class="layout">
+
+<nav class="toc" aria-label="Table of contents">
+  <p class="brand">DineFlow architecture</p>
+  <p class="sub">Solution architecture and technology selection</p>
+  <ol>
+    <li><a href="#s1-context"><span class="n">1</span>Context and containers</a></li>
+    <li><a href="#s2-components"><span class="n">2</span>Components and data flows</a></li>
+    <li><a href="#s3-data-model"><span class="n">3</span>Data model</a></li>
+    <li><a href="#s4-scheduling"><span class="n">4</span>Queue-to-kitchen scheduling</a></li>
+    <li><a href="#s5-ml"><span class="n">5</span>Prep-time model</a></li>
+    <li><a href="#s6-security"><span class="n">6</span>QR and session security</a></li>
+    <li><a href="#s7-deployment"><span class="n">7</span>Deployment modes</a></li>
+    <li><a href="#tech-selection"><span class="n">8</span>Technology selection</a></li>
+    <li><a href="#s9-nfr"><span class="n">9</span>Non-functional aspects</a></li>
+    <li><a href="#s10-limits"><span class="n">10</span>Limitations and roadmap</a></li>
+    <li><a href="#appendix-discrepancies"><span class="n">A</span>Doc and code discrepancies</a></li>
+  </ol>
+  <div class="other">
+    <a href="prd.html">Product requirements (PRD)</a>
+    <a href="research/sources.md">Sources (S1 to S52)</a>
+    <a href="adr/README.md">Decision records</a>
+    <a href="architecture-overview.md">Code-level overview</a>
+    <a href="../GLOSSARY.md">Glossary</a>
+  </div>
+</nav>
+
+<main>
+
+<header class="cover">
+  <div class="stub">
+    <h1>DineFlow architecture</h1>
+    <p class="lede">How the queue-to-kitchen platform is put together, why each technology was chosen over the alternatives, and where the proof of concept stops and a production system would begin.</p>
+  </div>
+  <p class="perf" aria-hidden="true"></p>
+  <dl>
+    <div><dt>Product</dt><dd>DineFlow</dd></div>
+    <div><dt>Repository</dt><dd>Menues (also the demo restaurant's name)</dd></div>
+    <div><dt>Verified against</dt><dd>Working tree of branch refactor/restructure-and-docs, 2026-12-11</dd></div>
+    <div><dt>Companion</dt><dd><a href="prd.html">prd.html</a></dd></div>
+  </dl>
+</header>
+
+<div class="wrapper">
+<p><strong>Naming.</strong> DineFlow is the product. Menues is the repository, and also the name of the demo restaurant in the seed data.</p>
+<div class="note">
+  <strong>How this document was verified</strong>
+  <p>Statements about the system were checked against the code (files and function names are cited) and, where stated, against a run of <code>node scripts/test-engines.mjs</code> (116 passed, 0 failed) and <code>node scripts/test-server.mjs</code> (94 passed, 0 failed) on 2026-12-11. Where code and documentation disagree, the code is trusted and the difference is listed in <a href="#appendix-discrepancies">Appendix A</a>. Where the repository does not show why a choice was made, this document says <em>rationale to confirm with team</em>, as the <a href="adr/README.md">decision records</a> do. External facts carry <a class="c" href="research/sources.md">[S#]</a> numbers; weak sources are shown in amber. Scores in section 8 and the roadmap priorities are the team's judgement and marked <em class="e a">Assumption</em>.</p>
+</div>
+<div class="legend">
+  <span><em class="e c">Code-verified</em> checked in the repository</span>
+  <span><em class="e s">Sourced</em> from a numbered source</span>
+  <span><em class="e a">Assumption</em> judgement, to validate</span>
+  <span><em class="e n">Evidence needed</em></span>
+</div>
+</div>
+
+<!-- ============================ 1 ============================ -->
+<section id="s1-context">
+  <div class="sec-head"><span class="num">1</span><h2>Context and container diagrams</h2><span class="tag">System boundary and building blocks</span></div>
+
+  <h3>System context</h3>
+  <p>DineFlow serves one restaurant. Five kinds of user reach it through a browser; up to four other systems are around it, all optional or not built. The business frame (why) is in the <a href="prd.html#s1-landscape">PRD</a>.</p>
+  <figure>
+    <svg viewBox="0 0 960 450" role="img" aria-labelledby="c1t c1d">
+      <title id="c1t">System context diagram</title>
+      <desc id="c1d">Five user groups on the left (guest phone, entrance kiosk, host, kitchen display, owner) connect over HTTP and server-sent events to the DineFlow server in the centre. On the right, optional or unbuilt systems: Power Automate receives alert webhooks, a Cloudflare quick tunnel relays public traffic, a payment aggregator is not built, and a Supabase mirror is inert.</desc>
+      <g>
+        <rect class="nd" x="20" y="20" width="190" height="56" rx="5"/><text class="t b" x="115" y="43" text-anchor="middle">Guest phone</text><text class="t s" x="115" y="60" text-anchor="middle">personal link, menu, pre-order</text>
+        <rect class="nd" x="20" y="100" width="190" height="56" rx="5"/><text class="t b" x="115" y="123" text-anchor="middle">Entrance kiosk</text><text class="t s" x="115" y="140" text-anchor="middle">registration, token, QR</text>
+        <rect class="nd" x="20" y="180" width="190" height="56" rx="5"/><text class="t b" x="115" y="203" text-anchor="middle">Host (staff)</text><text class="t s" x="115" y="220" text-anchor="middle">queue and tables, /staff</text>
+        <rect class="nd" x="20" y="260" width="190" height="56" rx="5"/><text class="t b" x="115" y="283" text-anchor="middle">Kitchen display</text><text class="t s" x="115" y="300" text-anchor="middle">dishes by station, /kitchen</text>
+        <rect class="nd" x="20" y="340" width="190" height="56" rx="5"/><text class="t b" x="115" y="363" text-anchor="middle">Owner or admin</text><text class="t s" x="115" y="380" text-anchor="middle">settings, analytics, /admin</text>
+      </g>
+      <rect class="nd c" x="370" y="130" width="240" height="190" rx="8"/>
+      <text class="t b" x="490" y="170" text-anchor="middle" style="font-size:15px">DineFlow</text>
+      <text class="t" x="490" y="192" text-anchor="middle">Node server + React apps</text>
+      <text class="t" x="490" y="212" text-anchor="middle">one shared restaurant state</text>
+      <text class="t s" x="490" y="236" text-anchor="middle">rules shared by server and browser</text>
+      <text class="t s" x="490" y="252" text-anchor="middle">live push to every screen</text>
+      <text class="t m" x="490" y="282" text-anchor="middle">data/demo-db.json</text>
+      <path class="ar" d="M210 48L370 160"/><path class="ar" d="M210 128L370 185"/><path class="ar" d="M210 208L370 220"/><path class="ar" d="M210 288L370 255"/><path class="ar" d="M210 368L370 285"/>
+      <text class="t s" x="290" y="425" text-anchor="middle">HTTP requests and server-sent events</text>
+      <g>
+        <rect class="nd d" x="740" y="40" width="200" height="56" rx="5"/><text class="t b" x="840" y="63" text-anchor="middle">Power Automate</text><text class="t s" x="840" y="80" text-anchor="middle">optional, alert webhook</text>
+        <rect class="nd d" x="740" y="130" width="200" height="56" rx="5"/><text class="t b" x="840" y="153" text-anchor="middle">Cloudflare quick tunnel</text><text class="t s" x="840" y="170" text-anchor="middle">optional, public https link</text>
+        <rect class="nd d" x="740" y="220" width="200" height="56" rx="5"/><text class="t b" x="840" y="243" text-anchor="middle">Payment aggregator</text><text class="t s" x="840" y="260" text-anchor="middle">licensed PA, NOT built</text>
+        <rect class="nd d" x="740" y="310" width="200" height="56" rx="5"/><text class="t b" x="840" y="333" text-anchor="middle">Supabase mirror</text><text class="t s" x="840" y="350" text-anchor="middle">inert unless configured</text>
+      </g>
+      <path class="ar d" d="M610 170L740 76"/>
+      <text class="t s" x="690" y="110" text-anchor="middle" transform="rotate(-37 690 110)">JSON POST</text>
+      <path class="ar d" d="M610 215L740 165"/><path class="ar d" d="M740 175L610 225"/>
+      <path class="ar d" d="M610 262L740 250"/>
+      <path class="ar d" d="M610 295L740 335"/>
+      <rect class="nd" x="370" y="395" width="22" height="14" rx="3"/><text class="t s" x="398" y="406">built and used</text>
+      <rect class="nd d" x="490" y="395" width="22" height="14" rx="3"/><text class="t s" x="518" y="406">optional, not built or inert</text>
+    </svg>
+    <figcaption>Regulatory frame around the system: DPDP Rules <a class="c" href="research/sources.md">[S1]</a>, RBI Payment Aggregator direction <a class="c" href="research/sources.md">[S3]</a>, FSSAI licensing (restaurant only) <a class="c" href="research/sources.md">[S2]</a>. The people behind the five boxes are the stakeholders in <a href="prd.html#s2-stakeholders">PRD section 2</a>.</figcaption>
+  </figure>
+
+  <h3>Containers</h3>
+  <figure>
+    <svg viewBox="0 0 980 490" role="img" aria-labelledby="c2t c2d">
+      <title id="c2t">Container diagram</title>
+      <desc id="c2d">Browser container with two entry pages, a store, shared rules and localStorage; a Node process with static files, API, authorisation, commit, redaction and broadcast, shared rules, alerts and timers; a data folder with the JSON database and secret file; launcher scripts; optional cloudflared and Power Automate.</desc>
+      <rect class="nd c" x="10" y="10" width="270" height="340" rx="8"/><text class="t b" x="22" y="30">Browser (React 19, built by Vite)</text>
+      <rect class="nd" x="25" y="45" width="240" height="44" rx="4"/><text class="t" x="145" y="64" text-anchor="middle">index.html: customer, staff,</text><text class="t" x="145" y="78" text-anchor="middle">kitchen and admin routes</text>
+      <rect class="nd" x="25" y="100" width="240" height="44" rx="4"/><text class="t" x="145" y="119" text-anchor="middle">kiosk.html: kiosk page</text><text class="t" x="145" y="133" text-anchor="middle">(its own Vite entry)</text>
+      <rect class="nd" x="25" y="155" width="240" height="44" rx="4"/><text class="t m" x="145" y="174" text-anchor="middle">src/lib/store.jsx</text><text class="t" x="145" y="188" text-anchor="middle">server mode or local mode</text>
+      <rect class="nd" x="25" y="210" width="240" height="44" rx="4"/><text class="t" x="145" y="229" text-anchor="middle">Rules in the browser (src/lib):</text><text class="t" x="145" y="243" text-anchor="middle">estimates, local mode</text>
+      <rect class="nd" x="25" y="265" width="240" height="44" rx="4"/><text class="t" x="145" y="284" text-anchor="middle">localStorage: guest secret;</text><text class="t" x="145" y="298" text-anchor="middle">state in local mode</text>
+
+      <rect class="nd c" x="330" y="10" width="430" height="440" rx="8"/><text class="t b" x="342" y="30">Node process: server/server.mjs (no npm dependencies)</text>
+      <rect class="nd" x="350" y="45" width="390" height="44" rx="4"/><text class="t" x="545" y="64" text-anchor="middle">Static files from dist/ with single-page fallback;</text><text class="t" x="545" y="78" text-anchor="middle">/kiosk serves kiosk.html; path-traversal guard</text>
+      <rect class="nd" x="350" y="100" width="390" height="44" rx="4"/><text class="t" x="545" y="119" text-anchor="middle">HTTP API: /api/act, login, logout, me, state,</text><text class="t" x="545" y="133" text-anchor="middle">events (SSE), health, config, kiosk-exit, reset</text>
+      <rect class="nd h" x="350" y="155" width="390" height="44" rx="4"/><text class="t" x="545" y="174" text-anchor="middle">Auth and limits: dfauth cookie, safeEqual,</text><text class="t" x="545" y="188" text-anchor="middle">limited(), authorize(), sanitize()</text>
+      <rect class="nd a" x="350" y="210" width="390" height="44" rx="4"/><text class="t" x="545" y="229" text-anchor="middle">commit(): clone state, run ACTIONS[name],</text><text class="t" x="545" y="243" text-anchor="middle">housekeeping(), revision + 1</text>
+      <rect class="nd h" x="350" y="265" width="390" height="44" rx="4"/><text class="t" x="545" y="284" text-anchor="middle">view(role) redaction with per-revision cache;</text><text class="t" x="545" y="298" text-anchor="middle">SSE broadcast to open screens</text>
+      <rect class="nd a" x="350" y="320" width="390" height="44" rx="4"/><text class="t" x="545" y="339" text-anchor="middle">Shared rules: src/lib (actions, engines, ml,</text><text class="t" x="545" y="353" text-anchor="middle">inventory, loyalty, analytics, seed)</text>
+      <rect class="nd" x="350" y="375" width="390" height="56" rx="4"/><text class="t" x="545" y="394" text-anchor="middle">checkAlerts / sendAlert; 5 s housekeeping timer;</text><text class="t" x="545" y="408" text-anchor="middle">persistSoon (400 ms, temp file, rename);</text><text class="t" x="545" y="422" text-anchor="middle">tunnel address kept in memory only</text>
+
+      <rect class="nd c" x="810" y="10" width="160" height="190" rx="8"/><text class="t b" x="822" y="30">data/ (git-ignored)</text>
+      <rect class="nd" x="822" y="42" width="136" height="44" rx="4"/><text class="t m" x="890" y="61" text-anchor="middle">demo-db.json</text><text class="t s" x="890" y="76" text-anchor="middle">the whole state</text>
+      <rect class="nd" x="822" y="94" width="136" height="44" rx="4"/><text class="t m" x="890" y="113" text-anchor="middle">admin-secret.txt</text><text class="t s" x="890" y="128" text-anchor="middle">local scripts only</text>
+      <rect class="nd" x="822" y="146" width="136" height="44" rx="4"/><text class="t m" x="890" y="165" text-anchor="middle">dineflow.pid</text><text class="t m" x="890" y="179" text-anchor="middle">server.log</text>
+      <rect class="nd d" x="810" y="235" width="160" height="56" rx="5"/><text class="t b" x="890" y="258" text-anchor="middle">Power Automate</text><text class="t s" x="890" y="274" text-anchor="middle">optional webhook</text>
+      <rect class="nd d" x="810" y="330" width="160" height="56" rx="5"/><text class="t b" x="890" y="353" text-anchor="middle">cloudflared</text><text class="t s" x="890" y="369" text-anchor="middle">optional tunnel process</text>
+      <rect class="nd" x="10" y="385" width="270" height="85" rx="5"/><text class="t b" x="145" y="407" text-anchor="middle">scripts/</text><text class="t m" x="145" y="425" text-anchor="middle">launchers/*.bat .command .sh</text><text class="t m" x="145" y="441" text-anchor="middle">launch.mjs online.mjs</text><text class="t m" x="145" y="457" text-anchor="middle">stop.mjs reset.mjs</text>
+
+      <path class="ar" d="M280 90H330"/><text class="t s" x="305" y="82" text-anchor="middle">act</text>
+      <path class="ar d" d="M330 130H280"/><text class="t s" x="305" y="124" text-anchor="middle">SSE</text>
+      <path class="ar" d="M760 110H810"/><text class="t s" x="785" y="103" text-anchor="middle">write</text>
+      <path class="ar d" d="M760 395L810 275"/>
+      <path class="ar d" d="M810 360H760"/>
+      <path class="ar d" d="M280 430H330"/><text class="t s" x="305" y="424" text-anchor="middle">spawn</text>
+    </svg>
+    <figcaption>Containers. The server is a single process; the browser bundle is served by the same process. Dashed: optional or control paths.</figcaption>
+  </figure>
+
+  <div class="tw"><table>
+    <thead><tr><th>Container</th><th>Technology</th><th>Key files</th><th>Responsibility</th></tr></thead>
+    <tbody>
+      <tr><td>Browser apps</td><td>React 19, react-router, Tailwind 4, Recharts, qrcode.react; built by Vite 8 with two entry pages</td><td><code>index.html</code>, <code>kiosk.html</code>, <code>src/App.jsx</code>, <code>src/pages/</code>, <code>src/components/</code></td><td>Screens and routes; role-appropriate live views</td></tr>
+      <tr><td>Client store</td><td>React context; fetch and EventSource</td><td><code>src/lib/store.jsx</code></td><td>Picks server or local mode via <code>/api/health</code>; applies a snapshot only if its revision is not older; <code>act()</code> resolves once the screen has caught up</td></tr>
+      <tr><td>Server</td><td>Node 20+ built-in <code>http</code>; no npm dependencies</td><td><code>server/server.mjs</code></td><td>Static files, API, roles, redaction, SSE, persistence, alerts</td></tr>
+      <tr><td>Rules library</td><td>Plain ES modules, free of Node-only and browser-only APIs</td><td><code>src/lib/{actions,admin-actions,engines,ml,inventory,loyalty,analytics,seed,util}.js</code></td><td>All business logic; imported by both server and browser (<a href="adr/0008-shared-action-code-server-and-browser.md">ADR 0008</a>)</td></tr>
+      <tr><td>Data</td><td>One JSON file</td><td><code>data/demo-db.json</code></td><td>Whole restaurant state (<a href="adr/0001-json-file-store-instead-of-database.md">ADR 0001</a>)</td></tr>
+      <tr><td>Launch and test scripts</td><td>Node scripts and shell wrappers</td><td><code>scripts/*.mjs</code>, <code>scripts/launchers/</code>, <code>scripts/test-*.mjs</code></td><td>Start, stop, reset, tunnel; tests</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<!-- ============================ 2 ============================ -->
+<section id="s2-components">
+  <div class="sec-head"><span class="num">2</span><h2>Component and data-flow diagrams</h2><span class="tag">Kiosk, customer phone, staff, kitchen, admin</span></div>
+
+  <h3>One request, end to end</h3>
+  <p>Every state change, from every device, takes the same path. The shaded boxes are the security gates; a request that fails any of them changes nothing.</p>
+  <figure>
+    <svg viewBox="0 0 980 260" role="img" aria-labelledby="d1t d1d">
+      <title id="d1t">Request pipeline</title>
+      <desc id="d1d">A screen calls act, which posts to /api/act, passes rate limits, role identification and authorisation, then commit clones the state, runs the action and housekeeping, persists with a 400 millisecond debounce and broadcasts a role-specific view over server-sent events back to every screen.</desc>
+      <g>
+        <rect class="nd" x="8" y="30" width="108" height="100" rx="5"/><text class="t b" x="62" y="52" text-anchor="middle">Screen</text><text class="t m" x="62" y="72" text-anchor="middle">act(name,</text><text class="t m" x="62" y="86" text-anchor="middle">args)</text><text class="t s" x="62" y="108" text-anchor="middle">store.jsx</text>
+        <rect class="nd" x="126" y="30" width="108" height="100" rx="5"/><text class="t b" x="180" y="52" text-anchor="middle">HTTP</text><text class="t m" x="180" y="72" text-anchor="middle">POST /api/act</text><text class="t s" x="180" y="92" text-anchor="middle">JSON body</text><text class="t s" x="180" y="106" text-anchor="middle">max 1 MB</text>
+        <rect class="nd h" x="244" y="30" width="108" height="100" rx="5"/><text class="t b" x="298" y="52" text-anchor="middle">Rate limit</text><text class="t s" x="298" y="72" text-anchor="middle">act 240/min/IP</text><text class="t s" x="298" y="86" text-anchor="middle">join 15/min/IP</text><text class="t s" x="298" y="100" text-anchor="middle">login 10/min/IP</text>
+        <rect class="nd h" x="362" y="30" width="108" height="100" rx="5"/><text class="t b" x="416" y="52" text-anchor="middle">Who is it?</text><text class="t m" x="416" y="72" text-anchor="middle">roleOf()</text><text class="t s" x="416" y="92" text-anchor="middle">dfauth cookie,</text><text class="t s" x="416" y="106" text-anchor="middle">else public</text>
+        <rect class="nd h" x="480" y="30" width="108" height="100" rx="5"/><text class="t b" x="534" y="52" text-anchor="middle">Allowed?</text><text class="t m" x="534" y="72" text-anchor="middle">authorize()</text><text class="t m" x="534" y="86" text-anchor="middle">sanitize()</text><text class="t s" x="534" y="106" text-anchor="middle">owner secret</text>
+        <rect class="nd a" x="598" y="30" width="108" height="100" rx="5"/><text class="t b" x="652" y="52" text-anchor="middle">commit()</text><text class="t s" x="652" y="72" text-anchor="middle">clone state,</text><text class="t s" x="652" y="86" text-anchor="middle">run action,</text><text class="t s" x="652" y="100" text-anchor="middle">housekeeping,</text><text class="t s" x="652" y="114" text-anchor="middle">rev + 1</text>
+        <rect class="nd" x="716" y="30" width="108" height="100" rx="5"/><text class="t b" x="770" y="52" text-anchor="middle">Persist</text><text class="t s" x="770" y="72" text-anchor="middle">debounce 400 ms,</text><text class="t s" x="770" y="86" text-anchor="middle">write .tmp,</text><text class="t s" x="770" y="100" text-anchor="middle">rename over</text>
+        <rect class="nd" x="834" y="30" width="138" height="100" rx="5"/><text class="t b" x="903" y="52" text-anchor="middle">Broadcast</text><text class="t m" x="903" y="72" text-anchor="middle">view(role)</text><text class="t s" x="903" y="92" text-anchor="middle">SSE to every screen,</text><text class="t s" x="903" y="106" text-anchor="middle">cached per revision</text>
+      </g>
+      <path class="ar" d="M116 80H126"/><path class="ar" d="M234 80H244"/><path class="ar" d="M352 80H362"/><path class="ar" d="M470 80H480"/><path class="ar" d="M588 80H598"/><path class="ar" d="M706 80H716"/><path class="ar" d="M824 80H834"/>
+      <path class="ar d" d="M903 130V190H62V130"/>
+      <text class="t s" x="480" y="184" text-anchor="middle">screen applies the snapshot only if its rev is not older than the one it holds</text>
+      <path class="ln" d="M244 150H588"/><text class="t s" x="416" y="166" text-anchor="middle">refused before any change: 400, 401, 403, 429</text>
+      <path class="ln" d="M598 150H706"/><text class="t s" x="652" y="166" text-anchor="middle">a throw changes nothing</text>
+      <text class="t s" x="490" y="232" text-anchor="middle">A 5 s timer also runs housekeeping(): no-show expiry, cleaning, releasing scheduled dishes, re-planning, model retraining.</text>
+    </svg>
+    <figcaption>Request pipeline in <code>handleApi</code>, <code>authorize</code>, <code>sanitize</code>, <code>commit</code> and <code>broadcast</code> in <code>server/server.mjs</code>. <em class="e c">Code-verified</em></figcaption>
+  </figure>
+
+  <h3>Who talks to what: the five device types</h3>
+  <figure>
+    <svg viewBox="0 0 980 440" role="img" aria-labelledby="d2t d2d">
+      <title id="d2t">Components by device and the role-specific view each receives</title>
+      <desc id="d2d">Five columns, one per device type: kiosk, customer phone, staff, kitchen, admin. For each, the pages it opens, the actions it may call, and the view of the shared state it receives.</desc>
+      <g>
+        <rect class="nd a" x="10" y="10" width="176" height="36" rx="4"/><text class="t b" x="98" y="33" text-anchor="middle">Kiosk (no login)</text>
+        <rect class="nd a" x="206" y="10" width="176" height="36" rx="4"/><text class="t b" x="294" y="33" text-anchor="middle">Customer phone (no login)</text>
+        <rect class="nd a" x="402" y="10" width="176" height="36" rx="4"/><text class="t b" x="490" y="33" text-anchor="middle">Staff (cookie, role staff)</text>
+        <rect class="nd a" x="598" y="10" width="176" height="36" rx="4"/><text class="t b" x="686" y="33" text-anchor="middle">Kitchen (cookie, role kitchen)</text>
+        <rect class="nd a" x="794" y="10" width="176" height="36" rx="4"/><text class="t b" x="882" y="33" text-anchor="middle">Admin (cookie, role admin)</text>
+      </g>
+      <g class="t">
+        <rect class="nd" x="10" y="56" width="176" height="96" rx="4"/><text class="t b" x="20" y="73">Pages</text><text x="20" y="90" class="t s">Kiosk.jsx via kiosk.html</text><text x="20" y="104" class="t s">QueueQr.jsx (the QR)</text><text x="20" y="118" class="t s">wake lock, idle screen,</text><text x="20" y="132" class="t s">PIN-protected exit</text>
+        <rect class="nd" x="206" y="56" width="176" height="96" rx="4"/><text class="t b" x="216" y="73">Pages</text><text x="216" y="90" class="t s">JoinQueue, QueueSession</text><text x="216" y="104" class="t s">MenuPage, TableOrder</text><text x="216" y="118" class="t s">OrderTracking,</text><text x="216" y="132" class="t s">QueueTracker</text>
+        <rect class="nd" x="402" y="56" width="176" height="96" rx="4"/><text class="t b" x="412" y="73">Pages</text><text x="412" y="90" class="t s">Staff.jsx (/staff):</text><text x="412" y="104" class="t s">queue, tables, add</text><text x="412" y="118" class="t s">customer, seat,</text><text x="412" y="132" class="t s">new QR</text>
+        <rect class="nd" x="598" y="56" width="176" height="96" rx="4"/><text class="t b" x="608" y="73">Pages</text><text x="608" y="90" class="t s">Kitchen.jsx (/kitchen):</text><text x="608" y="104" class="t s">by station or by order</text>
+        <rect class="nd" x="794" y="56" width="176" height="96" rx="4"/><text class="t b" x="804" y="73">Pages</text><text x="804" y="90" class="t s">Admin.jsx, AdminOps.jsx</text><text x="804" y="104" class="t s">Analytics.jsx</text><text x="804" y="118" class="t s">HowItWorks.jsx</text>
+      </g>
+      <g>
+        <rect class="nd h" x="10" y="162" width="176" height="126" rx="4"/><text class="t b" x="20" y="179">Actions</text><text x="20" y="196" class="t s">joinQueue (public set)</text><text x="20" y="210" class="t s">POST /api/kiosk-exit</text><text x="20" y="224" class="t s">checks the kiosk PIN,</text><text x="20" y="238" class="t s">8 attempts a minute</text>
+        <rect class="nd h" x="206" y="162" width="176" height="126" rx="4"/><text class="t b" x="216" y="179">Actions (9 public)</text><text x="216" y="196" class="t s">joinQueue, openSession,</text><text x="216" y="210" class="t s">ackCall, cancelEntry,</text><text x="216" y="224" class="t s">createOrder, payOrder,</text><text x="216" y="238" class="t s">cancelOrderItem, myLoyalty,</text><text x="216" y="252" class="t s">seatWalkIn (demoShortcuts)</text>
+        <rect class="nd h" x="402" y="162" width="176" height="126" rx="4"/><text class="t b" x="412" y="179">Actions (23 of 42)</text><text x="412" y="196" class="t s">everything except the 19</text><text x="412" y="210" class="t s">admin-only actions:</text><text x="412" y="224" class="t s">9 staff-only (allocateTable,</text><text x="412" y="238" class="t s">seatEntry, endSession...),</text><text x="412" y="252" class="t s">9 public, 5 kitchen</text>
+        <rect class="nd h" x="598" y="162" width="176" height="126" rx="4"/><text class="t b" x="608" y="179">Actions (5 kitchen)</text><text x="608" y="196" class="t s">setTaskStatus, delayTask,</text><text x="608" y="210" class="t s">setTaskPriority,</text><text x="608" y="224" class="t s">startTaskNow,</text><text x="608" y="238" class="t s">reportUnavailable</text>
+        <rect class="nd h" x="794" y="162" width="176" height="126" rx="4"/><text class="t b" x="804" y="179">Actions (all 42)</text><text x="804" y="196" class="t s">authorize() returns null</text><text x="804" y="210" class="t s">for admin; includes menu,</text><text x="804" y="224" class="t s">stock, floor plan, settings,</text><text x="804" y="238" class="t s">model retrain, loyalty</text>
+      </g>
+      <g>
+        <rect class="nd x" x="10" y="298" width="176" height="124" rx="4"/><text class="t b" x="20" y="315">Receives</text><text x="20" y="332" class="t s">public view, plus its own</text><text x="20" y="346" class="t s">new secret once, in the</text><text x="20" y="360" class="t s">joinQueue reply</text>
+        <rect class="nd x" x="206" y="298" width="176" height="124" rx="4"/><text class="t b" x="216" y="315">Receives</text><text x="216" y="332" class="t s">public view: no phones,</text><text x="216" y="346" class="t s">secrets, payments, recipes,</text><text x="216" y="360" class="t s">stock. Keeps its own secret</text><text x="216" y="374" class="t s">in localStorage</text>
+        <rect class="nd x" x="402" y="298" width="176" height="124" rx="4"/><text class="t b" x="412" y="315">Receives</text><text x="412" y="332" class="t s">staff view: phones,</text><text x="412" y="346" class="t s">personal links, payments;</text><text x="412" y="360" class="t s">no kiosk PIN, recipes,</text><text x="412" y="374" class="t s">stock, loyalty, history</text>
+        <rect class="nd x" x="598" y="298" width="176" height="124" rx="4"/><text class="t b" x="608" y="315">Receives</text><text x="608" y="332" class="t s">kitchen view: no phones,</text><text x="608" y="346" class="t s">names, secrets, payments;</text><text x="608" y="360" class="t s">no recipes, stock,</text><text x="608" y="374" class="t s">loyalty, history</text>
+        <rect class="nd x" x="794" y="298" width="176" height="124" rx="4"/><text class="t b" x="804" y="315">Receives</text><text x="804" y="332" class="t s">the full state: history,</text><text x="804" y="346" class="t s">prep-time model,</text><text x="804" y="360" class="t s">ingredients, loyalty,</text><text x="804" y="374" class="t s">recipes, kiosk PIN</text>
+      </g>
+    </svg>
+    <figcaption>Action sets: <code>PUBLIC_ACTIONS</code> (9), <code>KITCHEN_ACTIONS</code> (5), <code>ADMIN_ACTIONS</code> (19) in <code>server/server.mjs</code>; 42 actions in <code>ACTIONS</code>. The staff role is "everything not in the admin set"; the 9 actions listed in no set (for example <code>allocateTable</code>) are therefore staff-and-admin only. <em class="e c">Code-verified</em> (counted by importing <code>ACTIONS</code>).</figcaption>
+  </figure>
+
+  <h3>From queue to kitchen: the data flow</h3>
+  <figure>
+    <svg viewBox="0 0 980 300" role="img" aria-labelledby="d3t d3d">
+      <title id="d3t">Data flow from joining the queue to cooking and learning</title>
+      <desc id="d3d">Top row left to right: joinQueue, createOrder, payOrder, expected seating time, schedulePreorderTasks. Bottom row right to left: housekeeping tick, allocate or release table, seatEntry, kitchen taps, retraining. A dashed arrow returns from retraining to the duration used when tasks are created.</desc>
+      <g>
+        <rect class="nd" x="10" y="30" width="170" height="84" rx="5"/><text class="t b" x="95" y="50" text-anchor="middle">joinQueue</text><text class="t s" x="95" y="68" text-anchor="middle">entry + personal secret;</text><text class="t s" x="95" y="82" text-anchor="middle">predictedWaitMin from</text><text class="t s" x="95" y="96" text-anchor="middle">predictWait()</text>
+        <rect class="nd" x="200" y="30" width="170" height="84" rx="5"/><text class="t b" x="285" y="50" text-anchor="middle">createOrder (preorder)</text><text class="t s" x="285" y="68" text-anchor="middle">order unpaid, items</text><text class="t s" x="285" y="82" text-anchor="middle">pending, no kitchen</text><text class="t s" x="285" y="96" text-anchor="middle">tasks yet</text>
+        <rect class="nd a" x="390" y="30" width="170" height="84" rx="5"/><text class="t b" x="475" y="50" text-anchor="middle">payOrder</text><text class="t s" x="475" y="68" text-anchor="middle">tasks created, status</text><text class="t s" x="475" y="82" text-anchor="middle">scheduled; durationMin</text><text class="t s" x="475" y="96" text-anchor="middle">= itemDuration()</text>
+        <rect class="nd a" x="580" y="30" width="170" height="84" rx="5"/><text class="t b" x="665" y="50" text-anchor="middle">Expected seating time</text><text class="t s" x="665" y="68" text-anchor="middle">expectedSeatAtForEntry</text><text class="t s" x="665" y="82" text-anchor="middle">predictEntry</text><text class="t s" x="665" y="96" text-anchor="middle">simulateQueue</text>
+        <rect class="nd a" x="770" y="30" width="200" height="84" rx="5"/><text class="t b" x="870" y="50" text-anchor="middle">schedulePreorderTasks</text><text class="t s" x="870" y="68" text-anchor="middle">target = seat + offset;</text><text class="t s" x="870" y="82" text-anchor="middle">longest dish first;</text><text class="t s" x="870" y="96" text-anchor="middle">slot per dish on a chef lane</text>
+      </g>
+      <path class="ar" d="M180 72H200"/><path class="ar" d="M370 72H390"/><path class="ar" d="M560 72H580"/><path class="ar" d="M750 72H770"/>
+      <path class="ar" d="M870 114V170"/>
+      <g>
+        <rect class="nd" x="770" y="170" width="200" height="84" rx="5"/><text class="t b" x="870" y="190" text-anchor="middle">housekeeping() every 5 s</text><text class="t s" x="870" y="208" text-anchor="middle">scheduled to received at</text><text class="t s" x="870" y="222" text-anchor="middle">start time; re-plan if the</text><text class="t s" x="870" y="236" text-anchor="middle">seat time moves 1 min or more</text>
+        <rect class="nd h" x="580" y="170" width="170" height="84" rx="5"/><text class="t b" x="665" y="190" text-anchor="middle">Host: allocate or release</text><text class="t s" x="665" y="208" text-anchor="middle">allocateTable, releaseTable</text><text class="t s" x="665" y="222" text-anchor="middle">force an immediate</text><text class="t s" x="665" y="236" text-anchor="middle">re-plan</text>
+        <rect class="nd h" x="390" y="170" width="170" height="84" rx="5"/><text class="t b" x="475" y="190" text-anchor="middle">Host: seatEntry</text><text class="t s" x="475" y="208" text-anchor="middle">orders linked to the table;</text><text class="t s" x="475" y="222" text-anchor="middle">scheduled tasks released</text><text class="t s" x="475" y="236" text-anchor="middle">at once</text>
+        <rect class="nd" x="200" y="170" width="170" height="84" rx="5"/><text class="t b" x="285" y="190" text-anchor="middle">Chef taps</text><text class="t s" x="285" y="208" text-anchor="middle">Start, Ready, Served;</text><text class="t s" x="285" y="222" text-anchor="middle">actualPrepMin recorded</text><text class="t s" x="285" y="236" text-anchor="middle">on the order item</text>
+        <rect class="nd a" x="10" y="170" width="170" height="84" rx="5"/><text class="t b" x="95" y="190" text-anchor="middle">trainPrepModel</text><text class="t s" x="95" y="208" text-anchor="middle">after 25 new finished</text><text class="t s" x="95" y="222" text-anchor="middle">dishes (or Admin), when</text><text class="t s" x="95" y="236" text-anchor="middle">at least 40 exist</text>
+      </g>
+      <path class="ar" d="M770 212H750"/><path class="ar" d="M580 212H560"/><path class="ar" d="M390 212H370"/><path class="ar" d="M200 212H180"/>
+      <path class="ar d" d="M95 170V138H475V114"/>
+      <text class="t s" x="285" y="132" text-anchor="middle">learned durations feed itemDuration()</text>
+      <text class="t s" x="490" y="282" text-anchor="middle">The queue wait forecast is rule-based; only dish durations are learned. Detailed steps in section 4.</text>
+    </svg>
+    <figcaption>Queue-to-kitchen data flow. Amber boxes are decisions made by a person. <em class="e c">Code-verified</em> in <code>src/lib/actions.js</code> and <code>src/lib/engines.js</code>.</figcaption>
+  </figure>
+
+  <h3>The client store: three modes</h3>
+  <ul>
+    <li><b>Server mode.</b> <code>src/lib/store.jsx</code> probes <code>/api/health</code>; if the DineFlow server answers, the screen subscribes to <code>/api/events</code> and sends every change to <code>/api/act</code>.</li>
+    <li><b>Local mode.</b> With no server (for example <code>npm run dev</code> alone or static hosting) the same <code>ACTIONS</code> run in the browser against <code>localStorage</code>. There is no real security here: its sign-in is checked in the browser, and the state is one browser's. (<a href="adr/0008-shared-action-code-server-and-browser.md">ADR 0008</a>)</li>
+    <li><b>Optional Supabase mirror.</b> In local mode only, <code>src/lib/sync.js</code> mirrors the whole state into one <code>demo_state</code> row. It is <code>null</code> unless <code>VITE_SUPABASE_URL</code> and <code>VITE_SUPABASE_ANON_KEY</code> are set at build time, so it is inert for the shipped demo (<a href="adr/0001-json-file-store-instead-of-database.md">ADR 0001</a>).</li>
+  </ul>
+</section>
+
+<!-- ============================ 3 ============================ -->
+<section id="s3-data-model">
+  <div class="sec-head"><span class="num">3</span><h2>Data model</h2><span class="tag">JSON state in use, SQL design for production, and the gap between them</span></div>
+
+  <h3>A. The state the running app uses</h3>
+  <p>The whole restaurant is one JavaScript object (<code>createSeedState</code> in <code>src/lib/seed.js</code>), held in memory by the server and written to <code>data/demo-db.json</code>. Entity ids are short readable strings generated by counters in <code>state.counters</code> (<code>nextId</code> in <code>src/lib/actions.js</code>): <code>Q024</code> (queue), <code>O0004</code> (order), <code>OI00012</code> (order item), <code>KT00005</code> (kitchen task), <code>S0003</code> (session), <code>P00001</code> (payment), <code>T01</code> (table), <code>M001</code> (menu item).</p>
+  <figure>
+    <svg viewBox="0 0 980 600" role="img" aria-labelledby="m1t m1d">
+      <title id="m1t">Shape of the JSON state</title>
+      <desc id="m1d">Entity boxes with their main fields and the relations between them: customers to queue entries, queue to seating sessions and tables, queue to orders, orders to order items and payments, order items to kitchen tasks and menu items, menu items to ingredients through recipes, tasks and menu items to stations.</desc>
+      <g>
+        <rect class="nd" x="10" y="10" width="225" height="140" rx="5"/><text class="t b" x="20" y="28">customers</text><text class="t s" x="20" y="46">id, phone, name, createdAt</text><text class="t s" x="20" y="60">points, lifetimePoints, visits,</text><text class="t s" x="20" y="74">totalSpend, lastVisitKey</text><text class="t s" x="20" y="96">phone is the loyalty key</text><text class="t s" x="20" y="110">(no verification)</text>
+        <rect class="nd x" x="255" y="10" width="225" height="140" rx="5"/><text class="t b" x="265" y="28">queue</text><text class="t s" x="265" y="46">id Qnnn, customerId, phone, name,</text><text class="t s" x="265" y="60">partySize, preference, status,</text><text class="t s" x="265" y="74">sessionToken (plain), sessionExpiresAt,</text><text class="t s" x="265" y="88">joinedAt, skipCount, priority, tableId,</text><text class="t s" x="265" y="102">preorderOrderId, manualSeatAt,</text><text class="t s" x="265" y="116">predictedWaitMin, history?</text>
+        <rect class="nd" x="500" y="10" width="225" height="140" rx="5"/><text class="t b" x="510" y="28">sessions (seating)</text><text class="t s" x="510" y="46">id, tableId, queueEntryId,</text><text class="t s" x="510" y="60">customerId, partySize, seatedAt,</text><text class="t s" x="510" y="74">expectedDepartAt, endedAt, status</text><text class="t s" x="510" y="96">walk-ins have no queueEntryId</text>
+        <rect class="nd" x="745" y="10" width="225" height="140" rx="5"/><text class="t b" x="755" y="28">tables</text><text class="t s" x="755" y="46">id, capacity, zone, shape, x y w h,</text><text class="t s" x="755" y="60">status, sessionId, heldFor,</text><text class="t s" x="755" y="74">cleanDoneAt</text><text class="t s" x="755" y="96">status: available, reserved,</text><text class="t s" x="755" y="110">occupied, cleaning, blocked</text>
+      </g>
+      <g>
+        <rect class="nd" x="10" y="200" width="225" height="140" rx="5"/><text class="t b" x="20" y="218">payments</text><text class="t s" x="20" y="236">id, orderId, amount, currency,</text><text class="t s" x="20" y="250">mode (always 'demo'), status,</text><text class="t s" x="20" y="264">idempotencyKey, providerPaymentId,</text><text class="t s" x="20" y="278">failureReason, refundedAmount</text>
+        <rect class="nd" x="255" y="200" width="225" height="140" rx="5"/><text class="t b" x="265" y="218">orders</text><text class="t s" x="265" y="236">id, orderNo, type (preorder | qr),</text><text class="t s" x="265" y="250">queueEntryId, tableId, sessionId,</text><text class="t s" x="265" y="264">customerId, status, paymentStatus,</text><text class="t s" x="265" y="278">subtotal, discount, tax, total,</text><text class="t s" x="265" y="292">expectedSeatAt, clientRequestId</text>
+        <rect class="nd" x="500" y="200" width="225" height="140" rx="5"/><text class="t b" x="510" y="218">orderItems</text><text class="t s" x="510" y="236">id, orderId, menuItemId, name,</text><text class="t s" x="510" y="250">qty, unitPrice, station, options,</text><text class="t s" x="510" y="264">instructions, status,</text><text class="t s" x="510" y="278">startedAt, readyAt, actualPrepMin</text><text class="t s" x="510" y="300">actualPrepMin trains the model</text>
+        <rect class="nd a" x="745" y="200" width="225" height="140" rx="5"/><text class="t b" x="755" y="218">tasks (kitchen)</text><text class="t s" x="755" y="236">id, orderId, orderItemId, station,</text><text class="t s" x="755" y="250">durationMin, status, priority,</text><text class="t s" x="755" y="264">scheduledStart, estReady, delayMin,</text><text class="t s" x="755" y="278">override, tableId, startedAt,</text><text class="t s" x="755" y="292">readyAt, servedAt</text>
+      </g>
+      <g>
+        <rect class="nd" x="10" y="390" width="225" height="110" rx="5"/><text class="t b" x="20" y="408">notifications, stockLog, loyaltyLog</text><text class="t s" x="20" y="426">newest-first logs, capped:</text><text class="t s" x="20" y="440">200, 400 and 500 entries</text><text class="t s" x="20" y="454">in-app notices only, no SMS</text>
+        <rect class="nd" x="255" y="390" width="225" height="110" rx="5"/><text class="t b" x="265" y="408">ingredients</text><text class="t s" x="265" y="426">id, name, unit (kg, L, pcs), stock,</text><text class="t s" x="265" y="440">reorderLevel, costPerUnit, supplier</text><text class="t s" x="265" y="460">stock is taken at payment</text>
+        <rect class="nd" x="500" y="390" width="225" height="110" rx="5"/><text class="t b" x="510" y="408">menu (+ categories)</text><text class="t s" x="510" y="426">id, categoryId, name, price,</text><text class="t s" x="510" y="440">prepMin, complexity, station, options,</text><text class="t s" x="510" y="454">recipe [{ingredientId, qty}],</text><text class="t s" x="510" y="468">stock, available, portionsLeft</text>
+        <rect class="nd" x="745" y="390" width="225" height="110" rx="5"/><text class="t b" x="755" y="408">stations</text><text class="t s" x="755" y="426">id (grill, curry, bread, beverage),</text><text class="t s" x="755" y="440">name, chefs</text><text class="t s" x="755" y="460">chefs = number of lanes</text>
+      </g>
+      <rect class="nd d" x="10" y="520" width="960" height="66" rx="5"/><text class="t b" x="20" y="540">Also in the state</text><text class="t s" x="20" y="558">settings (restaurant, dining times, peak hours, grace, fairness limit, GST, kioskPin, sessionHours, loyalty rules, useAiTimings...), layout (zones, items),</text><text class="t s" x="20" y="573">ml (trained prep-time model: weights, spec, metrics), meta (version 1, rev, baseUrl), counters. History rows carry history: true.</text>
+      <g class="ln">
+        <path d="M235 80H255"/><path d="M480 80H500"/><path d="M725 80H745"/>
+        <path d="M367 150V200"/><path d="M255 270H235"/><path d="M480 270H500"/><path d="M725 270H745"/>
+        <path d="M612 340V390"/><path d="M480 445H500"/><path d="M857 340V390"/>
+      </g>
+      <g class="t s">
+        <text x="245" y="72" text-anchor="middle">1:n</text><text x="490" y="72" text-anchor="middle">1:1</text><text x="735" y="72" text-anchor="middle">n:1</text>
+        <text x="376" y="180">1:n orders</text><text x="245" y="262" text-anchor="middle">1:n</text><text x="490" y="262" text-anchor="middle">1:n</text><text x="735" y="262" text-anchor="middle">1:1</text>
+        <text x="620" y="370">menuItemId</text><text x="865" y="370">station</text>
+      </g>
+    </svg>
+    <figcaption>Main entities and relations. Not drawn: orders and tasks also reference tables and sessions; tasks reference stations; menu recipes reference ingredients (the line between ingredients and menu).</figcaption>
+  </figure>
+
+  <p>On a fresh seed this state is about 476 KB of JSON (measured in this review): 10 tables, 4 stations, 29 dishes, 32 ingredients, 213 queue entries, 260 orders and 808 order items, almost all of it ten days of generated history (<code>history: true</code>). Order items, orders, loyalty log, queue and sessions are the large keys. Status vocabularies: queue <code>waiting, called, seated, cancelled, abandoned, no_show</code>; task <code>scheduled, received, preparing, ready, served, cancelled</code>; order <code>pending_payment, confirmed, scheduled, received, preparing, ready, served, cancelled</code>.</p>
+
+  <h3>B. The production design in <code>db/</code></h3>
+  <p><code>db/DATABASE_SCHEMA.sql</code> and <code>db/SEED_DATA.sql</code> describe a Supabase PostgreSQL schema. The file's own header says the React app does not read these tables. It contains <b>22 <code>create table</code> statements</b> (the header still says 13): <code>demo_state</code> (the optional mirror), <code>staff_profiles</code>, <code>restaurant_settings</code>, <code>customers</code>, <code>tables</code>, <code>kitchen_stations</code>, <code>menu_categories</code>, <code>menu_items</code>, <code>queue_entries</code>, <code>seating_sessions</code>, <code>orders</code>, <code>order_items</code>, <code>payments</code>, <code>kitchen_tasks</code>, <code>notifications</code>, <code>ingredients</code>, <code>recipe_lines</code>, <code>stock_log</code>, <code>loyalty_log</code>, <code>floor_zones</code>, <code>floor_items</code>, <code>prep_models</code>. It adds what a database can enforce: foreign keys and check constraints; a unique index so a customer has one active queue entry; one active session per table; one paid payment per order; a <code>confirm_payment</code> function that ignores duplicate callbacks; <code>next_queue_token()</code>; row-level security by role; and <code>session_token_hash</code> in place of the clear secret.</p>
+  <div class="warn"><strong>Status of the SQL</strong><p>The SQL was reviewed, not executed against a live database (<a href="adr/0001-json-file-store-instead-of-database.md">ADR 0001</a>). Reading it for this document found two foreign keys that look type-incompatible and would likely make the script fail on a real Postgres: <code>recipe_lines.menu_item_id</code> is <code>text</code> but references <code>menu_items(id)</code>, which is <code>serial</code> (integer); and <code>loyalty_log.customer_id</code> is <code>text</code> but references <code>customers(id)</code>, which is <code>uuid</code>. This is a reading, not a test. <em class="e a">Assumption</em> until run.</p></div>
+
+  <h3>C. The gap between the two</h3>
+  <div class="tw"><table>
+    <thead><tr><th>Concern</th><th>JSON state (running app)</th><th>SQL design (not wired)</th><th>Work needed</th></tr></thead>
+    <tbody>
+      <tr><td>Guest secret</td><td><code>queue[].sessionToken</code> stored in clear</td><td><code>session_token_hash</code> (sha-256 suggested in a comment); plain token only in the QR</td><td>Hash on write, compare hashes on read</td></tr>
+      <tr><td>Identity of a queue entry</td><td>String id <code>Q024</code>; phone copied into every queue entry as well as <code>customers</code></td><td><code>token</code> text primary key; only <code>customer_id</code> foreign key; phone check <code>^[6-9][0-9]{9}$</code></td><td>Remove the copy; keep one source of truth</td></tr>
+      <tr><td>One active entry per phone</td><td>Application check in <code>joinQueue</code></td><td>Unique partial index <code>one_active_entry_per_customer</code></td><td>Index enforces it under concurrency</td></tr>
+      <tr><td>Payment idempotency</td><td><code>idempotencyKey</code> lookup in <code>payOrder</code></td><td>Unique key, <code>one_paid_payment_per_order</code> index, <code>confirm_payment()</code></td><td>Use DB function; add signed provider callbacks</td></tr>
+      <tr><td>Payment mode</td><td><code>mode</code> forced to <code>'demo'</code> by the server</td><td><code>check (mode = 'demo')</code></td><td>Relax for a real aggregator</td></tr>
+      <tr><td>Settings</td><td>Free-form object including <code>peakHours</code>, <code>peakMultiplier</code>, <code>walkInMinutes</code>, <code>autoNoShow</code>, <code>queueAlertThreshold</code>, <code>demoShortcuts</code>, <code>useAiTimings</code>, loyalty rules</td><td>Single-row table with fixed columns; no column for those settings; <code>session_hours</code> limited to 1 to 24, while the app accepts 1 to 72</td><td>Add columns or a JSON settings column; align limits</td></tr>
+      <tr><td>Zones</td><td>Editable list in <code>layout.zones</code>; floor-plan editor can add zones</td><td><code>tables.zone</code> checked against three fixed names; separate <code>floor_zones</code> table also exists</td><td>Drop the check, reference <code>floor_zones</code></td></tr>
+      <tr><td>Menu recipe and options</td><td>Embedded in each menu item</td><td><code>recipe_lines</code> table; <code>options</code> as <code>jsonb</code></td><td>Fix the type mismatch noted above</td></tr>
+      <tr><td>Kitchen task fields</td><td>Also <code>delayMin</code>, <code>delayNote</code>, <code>itemName</code>, <code>tableId</code>, <code>token</code>, <code>createdAt</code></td><td>No columns for these</td><td>Add, or derive by join</td></tr>
+      <tr><td>Queue entry fields</td><td>Also <code>ackAt</code>, <code>sessionId</code>, <code>initialAhead</code>, <code>lastNotifiedAt</code>, <code>history</code> flag</td><td>No columns for these</td><td>Add; drop <code>history</code> (synthetic only)</td></tr>
+      <tr><td>Access control</td><td>Server code: role cookie, <code>view(role)</code></td><td>Row-level security with <code>app_role()</code> from a Supabase Auth JWT; guests only through an edge function</td><td>Replace shared PINs with real accounts</td></tr>
+      <tr><td>Live updates</td><td>SSE from the server</td><td>Supabase Realtime (comment in the file)</td><td>Choose one; keep the action layer</td></tr>
+      <tr><td>Concurrency</td><td>One process; whole-state clone per action</td><td>Row-level transactions</td><td>Move reads and writes behind <code>commit</code></td></tr>
+      <tr><td>Model storage</td><td><code>state.ml</code></td><td><code>prep_models</code> (weights as JSON)</td><td>Straightforward</td></tr>
+    </tbody>
+  </table></div>
+  <p>Because screens and rules see only "state plus actions", the migration is localised: replace <code>loadOrSeed</code>, <code>persistNow</code> and <code>commit</code> in the server and keep <code>src/lib</code> (<a href="adr/0001-json-file-store-instead-of-database.md">ADR 0001</a>). That is a design claim, not yet tested by doing it.</p>
+</section>
+
+<!-- ============================ 4 ============================ -->
+<section id="s4-scheduling">
+  <div class="sec-head"><span class="num">4</span><h2>Queue-to-kitchen scheduling logic</h2><span class="tag">src/lib/engines.js, explained step by step</span></div>
+  <p>The scheduler turns two uncertain inputs, when a party will be seated and how busy each station will be, into a start time for each pre-ordered dish. All functions below are pure given the state and, for durations, the module-level model set by <code>setPrepModel</code>. Parameters are demo defaults from <code>baseSettings()</code>; <a href="adr/0002-queue-to-kitchen-scheduler.md">ADR 0002</a> notes their rationale is to be confirmed with the team.</p>
+
+  <ol class="steps">
+    <li><b>Predict when tables free up.</b> <code>tableFreeAt(state, table, now)</code> returns, per table: now if <i>available</i>; infinity if <i>blocked</i>; the cleaning end if <i>cleaning</i>; for a <i>reserved</i> (held) table, the call time plus <code>walkInMinutes</code> (3) plus the party's dining time plus cleaning; for an <i>occupied</i> table, the session's <code>expectedDepartAt</code> plus cleaning. If guests have overstayed, it assumes they leave in 5 minutes. Dining time (<code>diningMinutes</code>) is 45, 60 or 75 minutes for parties of up to 2, up to 4, or larger, multiplied by 1.15 in peak hours (12:00 to 15:00 and 19:00 to 22:00).</li>
+    <li><b>Walk the queue.</b> <code>simulateQueue(state, now, extraEntry)</code> takes waiting parties in order (priority first, then join time, <code>sortedWaiting</code>) and gives each the table with the lowest score: the time it frees, plus 90 seconds per spare seat, plus 120 seconds if the zone preference does not match. Tables too small are skipped. A manual seating time set by staff acts as a lower bound. After assigning, that table's free time moves to the seating time plus dining plus cleaning, so later parties see it as busy. The simulation does not apply the fairness rule or the skip count that real allocation uses, so it is an approximation of what the host will do.</li>
+    <li><b>Turn that into an expected seating time for an order.</b> <code>expectedSeatAtForEntry</code>: now for a seated party; call time plus <code>walkInMinutes</code> for a called party; the simulated seating time for a waiting party; falling back to now plus 60 minutes if no table fits, or now plus 45 minutes if there is no entry.</li>
+    <li><b>Duration of each dish.</b> <code>itemDuration(menuItem, qty, at)</code> asks the learned model (<code>predictPrep</code>) and, if there is none, uses <code>prepMin × (1 + (qty − 1) × 0.1 × complexity)</code>, rounded up, at least 1 minute. At payment, <code>payOrder</code> stores it as <code>durationMin</code> on each task, evaluated at the time of payment, so the peak and weekend flags reflect when the guest paid, not when the dish will cook.</li>
+    <li><b>Build the kitchen plan.</b> <code>computeKitchenPlan</code> creates one timeline (lane) per chef per station (<code>stations[].chefs</code>). It places, in order: dishes already <i>preparing</i> (fixed from their start to the later of their planned end and one minute from now); then <i>scheduled</i> dishes at their fixed start times; then <i>received</i> dishes first-come-first-served (high priority first) into the earliest free slot (<code>findSlot</code>), flowing around the fixed ones. For the dishes being re-planned, <code>schedulePreorderTasks</code> passes their ids as ignored, so they do not block themselves.</li>
+    <li><b>Schedule backwards.</b> <code>schedulePreorderTasks(state, orderId, seatAt, now)</code> sets <code>target = seatAt + readyOffsetMinutes</code> (default 0) and processes the order's dishes longest first. For each dish the ideal start is <code>target − duration</code>. If the ideal start is not in the past, <code>findLatestSlot</code> looks for the latest free interval on any lane of that station, stepping backwards in 30-second steps from the ideal start down to no earlier than <code>ideal − maxEarlyMinutes</code> (default 10). If none is found, or the ideal start has already passed, <code>findSlot</code> takes the earliest free slot from the later of now and the ideal start. The dish then gets <code>scheduledStart</code>, <code>estReady</code> and <code>delayMin = max(0, ceil((estReady − target) / 1 min))</code>, so a late dish is flagged rather than hidden.</li>
+    <li><b>Release at the right moment.</b> <code>housekeeping()</code> (every 5 seconds and after every action) moves a task from <i>scheduled</i> to <i>received</i> when <code>scheduledStart</code> has passed. When the guest is seated, <code>seatEntry</code> releases every still-scheduled task at once.</li>
+    <li><b>Re-plan when reality moves.</b> If a party's expected seating time differs from the order's stored <code>expectedSeatAt</code> by one minute or more, <code>housekeeping()</code> recomputes the schedule, provided at least one task is still scheduled and not overridden. <code>allocateTable</code> and <code>releaseTable</code> force a re-plan immediately. A kitchen action that starts a scheduled dish early, or delays it, sets <code>override</code> and the dish is never moved again.</li>
+    <li><b>Display estimates.</b> <code>estimateDish</code> and <code>estimateOrder</code> place a hypothetical dish or whole cart on the current lanes. Different stations run in parallel; dishes on one station share its chefs, so the order estimate is never the sum of durations (checked by "order estimate is parallel (less than the sum)").</li>
+  </ol>
+
+  <figure>
+    <svg viewBox="0 0 900 310" role="img" aria-labelledby="t1t t1d">
+      <title id="t1t">Backwards scheduling example</title>
+      <desc id="t1d">Timeline ending at the expected seating time T. Dal Makhani of 18 minutes starts 18 minutes before T on a free curry chef lane, because the other curry lane has a fixed dish overlapping its ideal start. Butter Naan of 6 minutes and Cold Coffee of 4 minutes start 6 and 4 minutes before T on their own stations. A dashed band shows the 10-minute window by which Dal Makhani could start earlier if both curry lanes were busy.</desc>
+      <text class="lane-l" x="10" y="68">Curry, chef 1</text><text class="lane-l" x="10" y="118">Curry, chef 2</text><text class="lane-l" x="10" y="168">Bread, chef 1</text><text class="lane-l" x="10" y="218">Beverage, chef 1</text>
+      <path class="ln" d="M120 40H890M120 90H890M120 140H890M120 190H890M120 240H890"/>
+      <rect class="nd" x="276" y="104" width="180" height="30" rx="3" style="fill:#fff;stroke:#8a5200;stroke-dasharray:3 3"/><text class="t s" x="366" y="123" text-anchor="middle">earlier window (10 min), unused</text>
+      <rect class="nd d" x="340" y="54" width="220" height="30" rx="3"/><text class="t s" x="450" y="73" text-anchor="middle">another table's dish, already planned</text>
+      <rect class="nd a" x="456" y="104" width="324" height="30" rx="3"/><text class="t" x="618" y="123" text-anchor="middle">Dal Makhani, 18 min: starts at T minus 18</text>
+      <rect class="nd a" x="672" y="154" width="108" height="30" rx="3"/><text class="t" x="726" y="173" text-anchor="middle">Butter Naan, 6 min</text>
+      <rect class="nd a" x="708" y="204" width="72" height="30" rx="3"/><text class="t" x="744" y="223" text-anchor="middle">Cold Coffee, 4</text>
+      <path d="M780 28V250" stroke="#9d2446" stroke-width="2" fill="none"/>
+      <text class="t b" x="780" y="20" text-anchor="middle" fill="#9d2446" style="fill:#9d2446">T: expected seating (plus offset): every dish ready</text>
+      <path class="ln" d="M120 250H890"/>
+      <g class="t s"><path class="ln" d="M420 246V254M600 246V254M780 246V254"/><text x="420" y="268" text-anchor="middle">T minus 20 min</text><text x="600" y="268" text-anchor="middle">T minus 10 min</text><text x="780" y="268" text-anchor="middle">T</text></g>
+      <text class="t s" x="450" y="298" text-anchor="middle">Illustrative: standard times from the seed menu (Dal Makhani 18, Butter Naan 6, Cold Coffee 4), quantity 1, no learned model, two chefs on curry.</text>
+    </svg>
+    <figcaption>The longest dish starts first. The ideal start collides with a fixed dish on chef 1, so <code>findLatestSlot</code> places it on chef 2 at the ideal time. The test "longest dish starts first" checks the order of starts; "every dish is ready at seating time (± 1 min)" checks the alignment.</figcaption>
+  </figure>
+
+  <h3>What the tests verify, and what they do not</h3>
+  <ul>
+    <li>Verified in <code>scripts/test-engines.mjs</code>: tasks start <i>scheduled</i> and not sent at payment; every dish ready within one minute of the seating time; the longest dish starts first; nothing starts before now; nothing is prepared more than the early window ahead; a too-soon seating flags the dish as late; moving the seating time moves the schedule; a kitchen override locks the dish; the seat-time is updated when a table is called.</li>
+    <li>Not verified: that the forecast matches a real restaurant, that <code>maxEarlyMinutes</code> or the 90-second spare-seat penalty are good values, or the behaviour with many parties and many stations at once.</li>
+  </ul>
+
+  <h3>Properties and caveats found while reading the code</h3>
+  <ul>
+    <li><code>putFixed</code> in <code>computeKitchenPlan</code> falls back to the first lane when no lane is free, so fixed intervals (running or scheduled dishes) can overlap on one lane. Capacity is then over-committed in the plan rather than rejected. <em class="e c">Code-verified</em></li>
+    <li>The learned duration is computed once at payment. If the model is retrained later, existing scheduled tasks keep their old <code>durationMin</code>.</li>
+    <li>The wait promised at joining (<code>predictedWaitMin</code>) is stored once and never revised; the live estimate on the guest's page is recomputed from <code>predictEntry</code> on each update, so the two can differ. The analytics "prediction error" compares the stored promise with the actual wait.</li>
+    <li>Forecast confidence is a heuristic: 0.95 minus 0.12 per group ahead, minus 0.1 if the table is not yet free, floored at 0.1; at least 0.7 is "high", at least 0.4 "medium", otherwise "low". It is not a calibrated probability.</li>
+    <li>The model of dining time is a fixed table (45, 60, 75 minutes) with a peak multiplier, not learned.</li>
+  </ul>
+
+  <h3>Fair seating (the human-facing rule)</h3>
+  <p><code>suggestEntryForTable</code> proposes who should get a freed table. It protects any party skipped at least <code>maxSkips</code> (default 2) times; otherwise it picks the first party that fits, unless that would waste three or more seats and a later party fits within two spare seats, in which case the better fit goes first. <code>allocateTable</code> adds one skip to every party ahead of the chosen one that would also have fit. The host makes the final call. At registration, <code>joinQueue</code> may call <code>allocateTable</code> itself when a free table fairly belongs to the new party.</p>
+</section>
+
+<!-- ============================ 5 ============================ -->
+<section id="s5-ml">
+  <div class="sec-head"><span class="num">5</span><h2>ML prep-time model</h2><span class="tag">src/lib/ml.js: features, ridge, training, evaluation, fallback</span></div>
+  <p>This is the only learned component. It predicts cooking minutes for a dish; it does not predict queue waiting, and it makes no decision by itself. Product framing and the case for caution are in <a href="prd.html#s10-genai">PRD section 10</a>; the choice of method is in <a href="adr/0003-ridge-regression-prep-time-model.md">ADR 0003</a>. No language model is used anywhere in the product (a search of the code finds none). <em class="e c">Code-verified</em></p>
+
+  <figure>
+    <svg viewBox="0 0 980 280" role="img" aria-labelledby="ml1t ml1d">
+      <title id="ml1t">Prep-time model pipeline</title>
+      <desc id="ml1d">Finished dishes become sample rows, then feature vectors, are split by time, fitted with ridge regression, scored against the standard-time rule, refitted on all rows, stored as the model, and used through predictPrep and itemDuration by the scheduler. Without a model the standard formula is used.</desc>
+      <g>
+        <rect class="nd" x="10" y="20" width="180" height="92" rx="5"/><text class="t b" x="100" y="40" text-anchor="middle">Finished dishes</text><text class="t s" x="100" y="58" text-anchor="middle">actualPrepMin, startedAt,</text><text class="t s" x="100" y="72" text-anchor="middle">qty, station, complexity</text><text class="t s" x="100" y="86" text-anchor="middle">(Start to Ready taps)</text>
+        <rect class="nd" x="205" y="20" width="180" height="92" rx="5"/><text class="t b" x="295" y="40" text-anchor="middle">prepSamples()</text><text class="t s" x="295" y="58" text-anchor="middle">one row per dish,</text><text class="t s" x="295" y="72" text-anchor="middle">sorted by start time</text><text class="t s" x="295" y="86" text-anchor="middle">(795 on a fresh seed)</text>
+        <rect class="nd" x="400" y="20" width="180" height="92" rx="5"/><text class="t b" x="490" y="40" text-anchor="middle">featureVector()</text><text class="t s" x="490" y="58" text-anchor="middle">6 fixed + stations +</text><text class="t s" x="490" y="72" text-anchor="middle">dishes with 3+ samples</text><text class="t s" x="490" y="86" text-anchor="middle">(39 on a fresh seed)</text>
+        <rect class="nd" x="595" y="20" width="180" height="92" rx="5"/><text class="t b" x="685" y="40" text-anchor="middle">Split by time</text><text class="t s" x="685" y="58" text-anchor="middle">oldest 80% to fit,</text><text class="t s" x="685" y="72" text-anchor="middle">newest 20% to test</text><text class="t s" x="685" y="86" text-anchor="middle">(159 test rows)</text>
+        <rect class="nd a" x="790" y="20" width="180" height="92" rx="5"/><text class="t b" x="880" y="40" text-anchor="middle">fit(): ridge</text><text class="t m" x="880" y="58" text-anchor="middle">(XtX + 0.6 I) w = Xty</text><text class="t s" x="880" y="72" text-anchor="middle">intercept not penalised</text><text class="t s" x="880" y="86" text-anchor="middle">Gaussian elimination</text>
+      </g>
+      <path class="ar" d="M190 66H205"/><path class="ar" d="M385 66H400"/><path class="ar" d="M580 66H595"/><path class="ar" d="M775 66H790"/><path class="ar" d="M880 112V150"/>
+      <g>
+        <rect class="nd" x="790" y="150" width="180" height="92" rx="5"/><text class="t b" x="880" y="170" text-anchor="middle">score()</text><text class="t s" x="880" y="188" text-anchor="middle">MAE, RMSE, R-squared</text><text class="t s" x="880" y="202" text-anchor="middle">against the standard-</text><text class="t s" x="880" y="216" text-anchor="middle">time rule, test rows</text>
+        <rect class="nd a" x="595" y="150" width="180" height="92" rx="5"/><text class="t b" x="685" y="170" text-anchor="middle">Refit on all rows</text><text class="t s" x="685" y="188" text-anchor="middle">stored as state.ml:</text><text class="t s" x="685" y="202" text-anchor="middle">weights, spec, metrics,</text><text class="t s" x="685" y="216" text-anchor="middle">effects, per-dish table</text>
+        <rect class="nd" x="400" y="150" width="180" height="92" rx="5"/><text class="t b" x="490" y="170" text-anchor="middle">predictPrep()</text><text class="t s" x="490" y="188" text-anchor="middle">dot(weights, features),</text><text class="t s" x="490" y="202" text-anchor="middle">clamped to 0.5x to 3x</text><text class="t s" x="490" y="216" text-anchor="middle">the standard time</text>
+        <rect class="nd" x="205" y="150" width="180" height="92" rx="5"/><text class="t b" x="295" y="170" text-anchor="middle">itemDuration()</text><text class="t s" x="295" y="188" text-anchor="middle">learned minutes if a model</text><text class="t s" x="295" y="202" text-anchor="middle">is set, else standard time</text><text class="t s" x="295" y="216" text-anchor="middle">with portion multiplier</text>
+        <rect class="nd" x="10" y="150" width="180" height="92" rx="5"/><text class="t b" x="100" y="170" text-anchor="middle">Used by</text><text class="t s" x="100" y="188" text-anchor="middle">payOrder (task durations),</text><text class="t s" x="100" y="202" text-anchor="middle">estimateDish / Order,</text><text class="t s" x="100" y="216" text-anchor="middle">the scheduler</text>
+      </g>
+      <path class="ar" d="M790 196H775"/><path class="ar" d="M595 196H580"/><path class="ar" d="M400 196H385"/><path class="ar" d="M205 196H190"/>
+      <text class="t s" x="490" y="266" text-anchor="middle">Fallback to the standard formula: fewer than 40 finished dishes, model switched off in Admin (useAiTimings), or no model trained yet.</text>
+    </svg>
+    <figcaption>Pipeline from taps to timings. <em class="e c">Code-verified</em> in <code>src/lib/ml.js</code>, <code>engines.js</code> and <code>housekeeping()</code>.</figcaption>
+  </figure>
+
+  <dl class="def">
+    <dt>Method</dt><dd>Ridge regression: least squares with an L2 penalty that shrinks coefficients; more robust to collinearity than ordinary least squares <a class="c" href="research/sources.md">[S30]</a>. Solved exactly through the normal equations and Gaussian elimination with partial pivoting; no library.</dd>
+    <dt>Features</dt><dd>Index 0 intercept; 1 extra portions (qty minus 1); 2 extra portions times complexity; 3 peak hour (from <code>settings.peakHours</code>); 4 weekend (Friday, Saturday, Sunday, with Friday grouped as weekend as in the original code); 5 peak times complexity; then one flag per station; then one flag per dish that has at least 3 samples (<code>MIN_PER_DISH</code>). The time features are taken from the dish's start time.</dd>
+    <dt>Training</dt><dd>Penalty <code>RIDGE = 0.6</code> added to every diagonal entry except the intercept. Features are not standardised, so the penalty is scale-dependent (the scikit-learn guidance recommends standardising <a class="c" href="research/sources.md">[S30]</a>). No model is trained below <code>MIN_SAMPLES = 40</code> finished dishes. Retraining is triggered inside <code>housekeeping()</code> when no model exists or <code>newSamplesSince</code> reaches 25, and on demand by Admin (<code>retrainPrepModel</code>).</dd>
+    <dt>Evaluation</dt><dd>One chronological split: fit on the oldest 80%, score on the newest 20%, report MAE, RMSE and R-squared for the model and for the standard-time rule, and <code>improvementPct</code> in MAE. On a fresh seed in this review: MAE 0.8 against 3.3 minutes, RMSE 1.1 against 4.5, R-squared 0.987 against 0.77, improvement 75% (795 samples, 159 test). No cross-validation, no tuning of the penalty, no confidence interval.</dd>
+    <dt>Outputs shown to the owner</dt><dd>Peak-hour effect (<code>w[3] + 2·w[5]</code>), weekend effect, effect per extra portion (<code>w[1] + 2·w[2]</code>, both assuming complexity 2), and a per-dish table of standard against learned minutes.</dd>
+    <dt>Prediction</dt><dd><code>predictPrep</code> returns the dot product, clamped to between 0.5 and 3 times <code>prepMin × (1 + (qty − 1) × 0.1 × complexity)</code>. A dish with fewer than 3 samples falls back to the station effect and the shared terms, so a new dish still gets a sensible estimate (test: "a brand-new dish still gets an estimate").</dd>
+    <dt>Fallback</dt><dd>No model, or <code>useAiTimings === false</code>: <code>setPrepModel(null)</code> and <code>itemDuration</code> uses the standard formula.</dd>
+    <dt>Where it lives</dt><dd><code>state.ml</code> is part of the shared state and is sent to every role so the browser's estimates match the server's. <code>engines.js</code> keeps the active model in a module-level variable (<code>setPrepModel</code>), so those functions are pure only given that setting; this is fine for one restaurant per process and wrong for multi-tenant use (<a href="adr/0008-shared-action-code-server-and-browser.md">ADR 0008</a>).</dd>
+  </dl>
+
+  <div class="stop"><strong>Validity caveat</strong>
+    <p>The training and test rows come from <code>buildHistory</code> in <code>seed.js</code>, which generates cook times from the standard time times a hidden per-dish factor (0.78 to 1.40), a portion and complexity term, a 1.15 peak factor, a 1.07 weekend factor and 7% noise either side. The model has features that match these effects, so a high R-squared is expected. It shows the method can recover structure it is built to see. It says nothing about a real kitchen. Real labels are noisy and hard to observe <a class="c" href="research/sources.md">[S34]</a>, and metrics computed against assumed targets do not imply validation <a class="c w" href="research/sources.md" title="weak source">[S29]</a>. Re-evaluation on observed cook times is the first data task (<a href="prd.html#s13-next">PRD section 13</a>). The Analytics page labels its data as demonstration data; the Admin prep-time screen reports "on orders it had not seen" without that label (<a href="#appendix-discrepancies">Appendix A</a>).</p>
+  </div>
+  <p>The queue wait forecast is not learned. <code>ruleBasedWaitModel</code> returns <code>{possible, waitMin, groupsAhead, seatAt, tableId, confidence, model}</code>, and <code>setWaitModel</code> is the seam for a future learned replacement once real queue data exists.</p>
+</section>
+
+<!-- ============================ 6 ============================ -->
+<section id="s6-security">
+  <div class="sec-head"><span class="num">6</span><h2>QR and session security</h2><span class="tag">Personal link, HttpOnly roles, redaction, limits, and the known weaknesses</span></div>
+  <p>Design intent is in <a href="adr/0004-qr-session-and-httponly-cookie-roles.md">ADR 0004</a>. Everything below was read in <code>server/server.mjs</code>, <code>src/lib/actions.js</code> and <code>src/lib/util.js</code>. The server is the only authority; the screens are views. This is a LAN demo server and is not hardened internet hosting.</p>
+
+  <h3>Four kinds of credential</h3>
+  <div class="tw"><table>
+    <thead><tr><th>Credential</th><th>Who holds it</th><th>How it is made and checked</th><th>Lifetime</th></tr></thead>
+    <tbody>
+      <tr><td><b>Personal link secret</b> (<code>/queue/session/&lt;secret&gt;</code>)</td><td>A guest's phone, via the QR on the kiosk or staff screen</td><td><code>newSessionToken()</code>: 24 bytes from Web Crypto, base64url, 32 characters (192 bits), unrelated to the phone number. Stored on the queue entry (<code>sessionToken</code>, clear). Customer-only actions send it as <code>args.session</code>; <code>ownsEntry()</code> compares with <code>safeEqual</code> (timing-safe) and checks expiry. The browser keeps it in <code>localStorage</code>.</td><td><code>sessionHours</code> (default 6, Admin 1 to 72); extended when seated; staff can reissue with <code>renewSession</code>.</td></tr>
+      <tr><td><b>Role cookie</b> <code>dfauth</code></td><td>Staff, kitchen, admin browsers</td><td>After <code>POST /api/login</code> with username and PIN (<code>safeEqual</code>, PINs from <code>.env</code> or defaults), a 32-byte random hex token is stored in the in-memory <code>logins</code> map and set as <code>HttpOnly; SameSite=Strict; Path=/</code>, plus <code>Secure</code> when <code>x-forwarded-proto</code> is https.</td><td>12 hours (<code>LOGIN_TTL</code>); lost on server restart.</td></tr>
+      <tr><td><b>Kiosk exit PIN</b></td><td>Staff at the entrance</td><td><code>POST /api/kiosk-exit</code> compares with <code>settings.kioskPin</code> using <code>safeEqual</code>; 8 attempts a minute per address.</td><td>A setting (4 to 8 digits)</td></tr>
+      <tr><td><b>Local admin secret</b></td><td>Scripts on the same machine</td><td>24 random bytes in <code>data/admin-secret.txt</code> (file mode 0600), sent in <code>x-dineflow-secret</code> to <code>/api/reset</code> and <code>/api/public-url</code>; compared with <code>safeEqual</code>.</td><td>Until the file is deleted</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>Per-role redaction</h3>
+  <p><code>view(role)</code> builds what each role receives, both for the initial state and for every SSE push; results are cached per revision. Non-admin roles never see history rows.</p>
+  <div class="tw"><table>
+    <thead><tr><th>Data</th><th>Admin</th><th>Staff</th><th>Kitchen</th><th>Public</th></tr></thead>
+    <tbody>
+      <tr><td>Queue entry phone, name, customer id, personal-link secret</td><td>Yes</td><td>Yes</td><td>No</td><td>No</td></tr>
+      <tr><td>Payments</td><td>Yes</td><td>Yes</td><td>No</td><td>No</td></tr>
+      <tr><td>Customers list (loyalty accounts)</td><td>Yes</td><td>No</td><td>No</td><td>No</td></tr>
+      <tr><td>Order <code>customerId</code>, <code>clientRequestId</code></td><td>Yes</td><td>Yes</td><td>No</td><td>No</td></tr>
+      <tr><td>Kiosk PIN</td><td>Yes</td><td>No</td><td>No</td><td>No</td></tr>
+      <tr><td>Recipes, ingredients, stock log, loyalty log</td><td>Yes</td><td>No</td><td>No</td><td>No</td></tr>
+      <tr><td>History (synthetic or past queue and orders), ended sessions</td><td>Yes</td><td>No</td><td>No</td><td>No</td></tr>
+      <tr><td>Menu with sold-out status, tables, floor plan, live queue (without personal fields), live orders, notifications, trained model</td><td>Yes</td><td>Yes</td><td>Yes (queue minus personal fields)</td><td>Yes (same)</td></tr>
+    </tbody>
+  </table></div>
+  <p>Server results are also scrubbed (<code>scrubResult</code>): a customer gets back their own secret only from <code>joinQueue</code>. Checks in <code>scripts/test-server.mjs</code>: "public state has no phone numbers", "public state has no personal-link secrets", "kitchen sees no phones", "never receives recipes, ingredient prices or loyalty balances", "public orders carry no customer ids", "secret is not in the public state afterwards". <em class="e c">Code-verified</em> (94 of 94 pass)</p>
+
+  <h3>Authorisation</h3>
+  <ul>
+    <li>Three hand-maintained sets in <code>server.mjs</code>: <code>PUBLIC_ACTIONS</code> (9), <code>KITCHEN_ACTIONS</code> (5), <code>ADMIN_ACTIONS</code> (19). <code>authorize(role, name, args)</code>: admin may do anything; staff may do anything not in the admin set; kitchen only the kitchen set; everyone else only the public set, and then only with the right owner secret for actions that touch a queue entry or a pre-order (<code>needsOwner</code>).</li>
+    <li><code>sanitize</code> limits what a customer may send: <code>joinQueue</code> keeps only phone, party size, name and preference and forces <code>source: 'self'</code>; <code>cancelEntry</code> is forced to <code>by: 'customer'</code>.</li>
+    <li>The server overrides payment <code>mode</code> to <code>'demo'</code> and rejects unknown action names (<code>Object.hasOwn(ACTIONS, name)</code>).</li>
+    <li>A new customer-facing action must be added to <code>PUBLIC_ACTIONS</code> and to <code>authorize()</code> or customers are refused (CLAUDE.md).</li>
+  </ul>
+
+  <h3>Limits and hygiene</h3>
+  <div class="tw"><table>
+    <thead><tr><th>Control</th><th>Setting</th></tr></thead>
+    <tbody>
+      <tr><td>Login attempts</td><td>10 a minute per address (<code>limited('login:' + ip)</code>); test "repeated bad logins are throttled"</td></tr>
+      <tr><td>Kiosk PIN attempts</td><td>8 a minute per address</td></tr>
+      <tr><td>Actions</td><td>240 a minute per address; <code>joinQueue</code> 15 a minute per address for the public</td></tr>
+      <tr><td>Request body</td><td>1,000,000 bytes (413); invalid JSON 400; test "oversized request refused"</td></tr>
+      <tr><td>Open event streams</td><td>503 above 300 clients</td></tr>
+      <tr><td>Static files</td><td>Path normalised and checked to start with the <code>dist</code> path; missing assets return 404; other routes fall back to the SPA page</td></tr>
+      <tr><td>Hits table</td><td>Cleared every 10 minutes, so windows are approximate</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>Known weaknesses</h3>
+  <p>Severity is the team's judgement for a real deployment (<em class="e a">Assumption</em>); each item is <em class="e c">Code-verified</em> unless marked.</p>
+  <div class="tw"><table>
+    <thead><tr><th class="k">ID</th><th>Weakness</th><th>Consequence</th><th>Severity</th><th>Fix</th></tr></thead>
+    <tbody>
+      <tr><td class="k">W1</td><td>Personal-link secrets and the whole state are stored in clear in <code>data/demo-db.json</code>; the staff view also streams all secrets.</td><td>A leaked file or a shoulder-surfed staff screen lets someone act as a guest until expiry or reissue.</td><td>Medium</td><td>Store hashes (the SQL design does); staff UI shows only a QR on demand.</td></tr>
+      <tr><td class="k">W2</td><td>The secret is a bearer token in a URL.</td><td>Anyone who sees the URL (screenshot, shared screen, history) can act as that guest. A lost link needs staff help.</td><td>Medium</td><td>Short expiry (exists); bind to a cookie after first open.</td></tr>
+      <tr><td class="k">W3</td><td>Table (<code>qr</code>) orders carry no ownership check: <code>authorize()</code> requires the owner secret only for pre-orders, and <code>payOrder</code> / <code>cancelOrderItem</code> only when the order type is pre-order.</td><td>Anyone who can reach the server and knows a seated table id (<code>T01</code> to <code>T10</code>) can place, pay (simulated) and cancel items on that table's orders. Harmless in a classroom; unacceptable with real payments. Not covered in ADR 0004.</td><td>High once payments are real</td><td>Bind table orders to the seating-session secret or a rotating per-table code.</td></tr>
+      <tr><td class="k">W4</td><td><code>demoShortcuts</code> defaults to true, so the public action <code>seatWalkIn</code> lets any client seat a pretend party on a free table.</td><td>Anyone can occupy tables.</td><td>Medium</td><td>Default off; remove outside demos.</td></tr>
+      <tr><td class="k">W5</td><td>An SSE stream's role is fixed at connection time (<code>const client = { res, role }</code>). Logging out, or the 12-hour expiry, deletes the cookie token but does not close open streams.</td><td>A signed-out or expired browser tab keeps receiving staff or admin views until the connection drops.</td><td>Medium</td><td>Store the token on the client record; check on each push; close on logout.</td></tr>
+      <tr><td class="k">W6</td><td>Rate limits are keyed on <code>req.socket.remoteAddress</code>, not on <code>x-forwarded-for</code>. Behind the Cloudflare tunnel every request arrives from the local <code>cloudflared</code> process.</td><td>Inferred from the code (not tested): all remote users share one limit bucket, so 240 actions a minute and 10 logins a minute apply to the whole restaurant, and one abuser can lock staff out of login.</td><td>Medium</td><td>Read the client address from a trusted proxy header when behind a proxy.</td></tr>
+      <tr><td class="k">W7</td><td>Shared role PINs with public defaults (1111, 2222, 9999; kiosk 1234); no per-person accounts; no audit log; logins in memory.</td><td>No attribution of staff actions; anyone reading the repository knows the defaults.</td><td>High if exposed</td><td>Per-user accounts and audit log (the SQL design assumes Supabase Auth).</td></tr>
+      <tr><td class="k">W8</td><td><code>data/admin-secret.txt</code> was committed in the first commit (<code>35d3c89</code>) and is in git history.</td><td>It authorises <code>/api/reset</code> (wipes the state) and <code>/api/public-url</code> to anyone with network access to the server who has read the repository.</td><td>High</td><td>Rotate: delete the file; the server regenerates it. Keep <code>data/</code> ignored. Consider rewriting history if the repository leaves the team.</td></tr>
+      <tr><td class="k">W9</td><td>No TLS on the LAN; cookie <code>Secure</code> only when behind an https proxy; no security headers (no CSP, HSTS, frame options); no CSRF token (mitigated by <code>SameSite=Strict</code> and JSON bodies).</td><td>Traffic readable on the Wi-Fi; clickjacking and similar possible.</td><td>Medium</td><td>TLS and headers at a reverse proxy.</td></tr>
+      <tr><td class="k">W10</td><td>A quick tunnel exposes the entire app, including <code>/staff</code>, <code>/kitchen</code>, <code>/admin</code> login pages and the API, to the internet.</td><td>The only protection is the PINs and the throttle in W6.</td><td>High if PINs are defaults</td><td>Change PINs first; use for demos only.</td></tr>
+      <tr><td class="k">W11</td><td><code>openSession</code> looks up the secret with <code>===</code> inside <code>actions.js</code>; only <code>myLoyalty</code> and the owner checks use <code>safeEqual</code> beforehand. The static-file guard uses <code>startsWith</code> on the <code>dist</code> path without a trailing separator.</td><td>With 192 bits of entropy the first is not practically exploitable; the second matters only if a sibling directory such as <code>dist-x</code> exists next to <code>dist</code>.</td><td>Low</td><td>Use <code>safeEqual</code> in one place; compare with a trailing separator.</td></tr>
+      <tr><td class="k">W12</td><td>No DPDP consent notice, purpose statement, retention rule, erasure or breach procedure; a search of <code>src/</code> finds none.</td><td>Legal exposure for a real deployment <a class="c" href="research/sources.md">[S1]</a>.</td><td>High for production</td><td>See section 9.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<!-- ============================ 7 ============================ -->
+<section id="s7-deployment">
+  <div class="sec-head"><span class="num">7</span><h2>Deployment modes</h2><span class="tag">Local, Wi-Fi, Cloudflare tunnel; launchers in scripts/launchers/</span></div>
+  <p>The server is stateful (one in-memory state plus open event streams), so it needs an always-running process. That is why serverless and static hosting were set aside (<a href="adr/0006-lan-and-cloudflare-tunnel-deployment.md">ADR 0006</a>).</p>
+  <figure>
+    <svg viewBox="0 0 980 340" role="img" aria-labelledby="dp1t dp1d">
+      <title id="dp1t">Three deployment modes</title>
+      <desc id="dp1d">Local: one computer runs the server and browser windows. Wi-Fi: the laptop server is reached by phones on the same network at its private address. Tunnel: phones on any network reach a public https address that Cloudflare relays to the laptop through cloudflared.</desc>
+      <rect class="nd c" x="10" y="10" width="310" height="320" rx="8"/><text class="t b" x="22" y="32">1. Local (one computer)</text>
+      <rect class="nd" x="30" y="55" width="270" height="150" rx="5"/><text class="t b" x="165" y="76" text-anchor="middle">Laptop</text>
+      <rect class="nd a" x="50" y="90" width="230" height="40" rx="4"/><text class="t m" x="165" y="115" text-anchor="middle">node server/server.mjs :5173</text>
+      <rect class="nd" x="50" y="146" width="230" height="40" rx="4"/><text class="t s" x="165" y="162" text-anchor="middle">browser tabs: /kiosk /staff</text><text class="t s" x="165" y="176" text-anchor="middle">/kitchen /admin</text>
+      <path class="ar" d="M165 146V130"/>
+      <text class="t s" x="22" y="230">Needs: Node 20+. No internet needed to run.</text><text class="t s" x="22" y="246">Use "Simulate customer scan" to play</text><text class="t s" x="22" y="260">the guest in a second window.</text><text class="t s" x="22" y="282">QR base URL: localhost is never used for</text><text class="t s" x="22" y="296">QR codes if a network address exists.</text>
+
+      <rect class="nd c" x="335" y="10" width="310" height="320" rx="8"/><text class="t b" x="347" y="32">2. Wi-Fi / LAN (default)</text>
+      <rect class="nd a" x="355" y="50" width="270" height="44" rx="4"/><text class="t b" x="490" y="68" text-anchor="middle">Laptop: server on 0.0.0.0:5173</text><text class="t m" x="490" y="84" text-anchor="middle">http://192.168.x.x:5173</text>
+      <rect class="nd d" x="355" y="120" width="270" height="30" rx="4"/><text class="t s" x="490" y="140" text-anchor="middle">Wi-Fi router (same network, no client isolation)</text>
+      <rect class="nd" x="355" y="180" width="82" height="50" rx="4"/><text class="t s" x="396" y="200" text-anchor="middle">Kiosk</text><text class="t s" x="396" y="214" text-anchor="middle">phone</text>
+      <rect class="nd" x="449" y="180" width="82" height="50" rx="4"/><text class="t s" x="490" y="200" text-anchor="middle">Guest</text><text class="t s" x="490" y="214" text-anchor="middle">phone</text>
+      <rect class="nd" x="543" y="180" width="82" height="50" rx="4"/><text class="t s" x="584" y="200" text-anchor="middle">Staff,</text><text class="t s" x="584" y="214" text-anchor="middle">kitchen</text>
+      <path class="ln" d="M396 180V165H584V180M490 180V150"/><path class="ln" d="M490 120V94"/>
+      <text class="t s" x="347" y="256">QR base URL: first private IPv4 address,</text><text class="t s" x="347" y="270">192.168 first, then 10, then 172.16 to 31.</text><text class="t s" x="347" y="290">Plain http. Laptop sleep or Wi-Fi loss</text><text class="t s" x="347" y="304">stops the restaurant.</text>
+
+      <rect class="nd c" x="660" y="10" width="310" height="320" rx="8"/><text class="t b" x="672" y="32">3. Cloudflare quick tunnel (START_ONLINE)</text>
+      <rect class="nd" x="680" y="50" width="270" height="40" rx="4"/><text class="t s" x="815" y="66" text-anchor="middle">Guest phone on any network,</text><text class="t s" x="815" y="80" text-anchor="middle">including mobile data</text>
+      <rect class="nd d" x="680" y="116" width="270" height="40" rx="4"/><text class="t s" x="815" y="132" text-anchor="middle">Cloudflare edge</text><text class="t m" x="815" y="146" text-anchor="middle">https://....trycloudflare.com</text>
+      <rect class="nd" x="680" y="182" width="270" height="34" rx="4"/><text class="t s" x="815" y="203" text-anchor="middle">cloudflared on the laptop (outbound)</text>
+      <rect class="nd a" x="680" y="242" width="270" height="34" rx="4"/><text class="t m" x="815" y="263" text-anchor="middle">server :5173 on localhost</text>
+      <path class="ar" d="M815 90V116"/><path class="ar" d="M815 156V182"/><path class="ar" d="M815 216V242"/>
+      <text class="t s" x="672" y="296">Address changes every run, no uptime guarantee.</text><text class="t s" x="672" y="310">Exposes the whole app. Needs internet.</text>
+    </svg>
+    <figcaption>Deployment modes. <em class="e c">Code-verified</em> in <code>server/server.mjs</code> (<code>lanUrls</code>, <code>resolvedBaseUrl</code>) and <code>scripts/online.mjs</code>. The tunnel was tested only with a stand-in; the Windows launchers were not run.</figcaption>
+  </figure>
+
+  <h3>QR base address</h3>
+  <p><code>resolvedBaseUrl()</code> picks, in order: the Admin setting <i>Public base URL</i>, the tunnel address, <code>PUBLIC_BASE_URL</code> in <code>.env</code>, the first private IPv4 address of the machine (192.168 first, then 10, then 172.16 to 31), then <code>localhost</code>. The tunnel address lives in server memory only, so a dead address never stays in saved data.</p>
+
+  <h3>Launchers and scripts</h3>
+  <div class="tw"><table>
+    <thead><tr><th>Launcher (<code>scripts/launchers/</code>, each as <code>.bat</code>, <code>.command</code>, <code>.sh</code>)</th><th>What it runs</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>INSTALL_AND_START</code></td><td><code>scripts/launch.mjs</code> after install and build</td><td>Checks Node 20+, creates <code>.env</code> from <code>.env.example</code> if missing, installs packages and builds, starts the server detached, waits for <code>/api/health</code>, prints the addresses, opens the browser.</td></tr>
+      <tr><td><code>START_DEMO</code></td><td><code>scripts/launch.mjs</code></td><td>As above; installs and builds only if <code>dist/</code> is missing; reuses a running server.</td></tr>
+      <tr><td><code>START_ONLINE</code></td><td><code>scripts/online.mjs</code></td><td>Starts the server (no browser), finds <code>cloudflared</code> (<code>CLOUDFLARED_BIN</code>, the PATH, or the optional npm package that downloads it once), opens the tunnel, reads the <code>trycloudflare.com</code> address, waits up to about 60 seconds for it to answer <code>/api/health</code>, tells the server through <code>POST /api/public-url</code> with the local secret, and on exit clears the address.</td></tr>
+      <tr><td><code>STOP_DEMO</code></td><td><code>scripts/stop.mjs</code></td><td>Reads <code>data/dineflow.pid</code> and sends SIGTERM; the server flushes data on exit.</td></tr>
+      <tr><td><code>RESET_DEMO</code></td><td><code>scripts/reset.mjs</code></td><td>Posts to <code>/api/reset</code> with the local secret; if the server is not running, deletes <code>demo-db.json</code> so it re-seeds.</td></tr>
+    </tbody>
+  </table></div>
+  <p>Environment variables (<code>PORT</code>, <code>HOST</code>, <code>PUBLIC_BASE_URL</code>, role PINs, <code>POWER_AUTOMATE_WEBHOOK_URL</code>, <code>DATA_DIR</code>, <code>CLOUDFLARED_BIN</code>, <code>NO_BROWSER</code>) are in <a href="configuration.md">configuration</a>. Production would need an always-on host and a fixed address; none is set up.</p>
+</section>
+
+<!-- ============================ 8 ============================ -->
+<section id="tech-selection">
+  <div class="sec-head"><span class="num">8</span><h2>Technology selection strategy</h2><span class="tag">Why each technology, what was rejected, scored on complexity, cost, scalability and flexibility</span></div>
+
+  <h3>The strategy behind the choices</h3>
+  <ol>
+    <li><b>Zero friction to run.</b> Anyone, including an assessor, must run it from a fresh laptop with no accounts or keys (<a href="adr/0005-demo-mode-without-customer-accounts.md">ADR 0005</a>). This pushes toward no database server, no cloud services and no external dependencies on the server.</li>
+    <li><b>One rule set, two places.</b> Business rules are plain JavaScript imported by the server and the browser, so there is no drift and the rules are testable in plain Node (<a href="adr/0008-shared-action-code-server-and-browser.md">ADR 0008</a>).</li>
+    <li><b>Boring where it can be, deliberate where it matters.</b> Common, well-documented tools for the interface; custom code only for the differentiator (queue-to-kitchen scheduling).</li>
+    <li><b>Every choice sits behind a seam</b> so it can be replaced when the setting changes from a classroom to a restaurant (table below).</li>
+    <li><b>Buy commodity, build the differentiator.</b> Billing and payments should be bought or integrated, not built (<a href="prd.html#s5-alternatives">PRD section 5</a>).</li>
+  </ol>
+  <p>Scores are 1 to 5, higher is better. For complexity, 5 means the simplest to deliver and run. Each cell shows <b>chosen / main alternative</b>. They are the team's judgement (<em class="e a">Assumption</em>), reconstructed from the code; the repository holds no record that these scores were discussed. Where the reason for rejecting an alternative is not evident, the text says <em>rationale to confirm with team</em>.</p>
+
+  <div class="tw"><table>
+    <thead><tr><th>Choice</th><th>Alternatives rejected</th><th>Why, as far as the repository shows</th><th class="k">Complexity</th><th class="k">Cost</th><th class="k">Scalability</th><th class="k">Flexibility</th><th>Cost evidence</th><th>Record</th></tr></thead>
+    <tbody>
+      <tr><td><b>React 19 with Vite 8</b>, react-router</td><td>Server-rendered pages with plain JavaScript; a full-stack framework such as Next.js; Vue or Svelte (<a href="adr/0009-react-and-vite-frontend.md">ADR 0009</a>)</td><td>Many live screens (kiosk, phone, staff, kitchen, admin) share components and one store; the SPA fits the live-updating state. Why React over other frameworks: rationale to confirm with team. Two Vite entries keep the kiosk a separate page (<code>vite.config.js</code>).</td><td class="sc">3 / 4</td><td class="sc">5 / 5</td><td class="sc">4 / 3</td><td class="sc">4 / 2</td><td>No licence or tooling price gathered: <em class="e n">Evidence needed</em>. Static files are served by the same server (see the Node server row).</td><td><a href="adr/0009-react-and-vite-frontend.md">0009</a></td></tr>
+      <tr><td><b>Tailwind CSS 4</b> (<code>@tailwindcss/vite</code>)</td><td>A component library such as MUI or Chakra; plain CSS or CSS modules (<a href="adr/0010-tailwind-css-styling.md">ADR 0010</a>)</td><td>Fast, consistent styling without a runtime. Rationale to confirm with team.</td><td class="sc">4 / 3</td><td class="sc">5 / 5</td><td class="sc">4 / 4</td><td class="sc">4 / 3</td><td>No price gathered: <em class="e n">Evidence needed</em>.</td><td><a href="adr/0010-tailwind-css-styling.md">0010</a></td></tr>
+      <tr><td><b>Node built-in <code>http</code> server</b>, no npm dependencies on the server</td><td>Express, Fastify, NestJS</td><td>Evident from the repo: the server needs nothing installed beyond Node, which supports the zero-friction aim (<a href="adr/0001-json-file-store-instead-of-database.md">ADR 0001</a> context). Why not Express: rationale to confirm with team. The cost is hand-rolled routing, static serving and rate limiting.</td><td class="sc">3 / 4</td><td class="sc">5 / 5</td><td class="sc">2 / 3</td><td class="sc">3 / 4</td><td>Hosting list prices for an always-on host: DigitalOcean Droplets US$4 (1 vCPU, 512 MiB), US$6 (1 GiB), US$12 (2 GiB) per month <a class="c" href="research/sources.md">[S48]</a>; Amazon Lightsail US$5 per month <a class="c" href="research/sources.md">[S50]</a>. Sizing for DineFlow is an <em class="e a">Assumption</em>. GST and region uplift not shown.</td><td><a href="adr/0001-json-file-store-instead-of-database.md">0001</a></td></tr>
+      <tr><td><b>JSON file store</b> behind one process</td><td>PostgreSQL or Supabase (designed in <code>db/</code>); browser <code>localStorage</code> only; Supabase mirror of the whole state. SQLite is not among the ADR's options (rationale to confirm with team).</td><td>No install, no account, offline, easy to inspect and reset. Accepted limits: one writer, whole-state clone and rewrite per change, up to about 400 ms of changes lost on a hard crash.</td><td class="sc">5 / 2</td><td class="sc">5 / 3</td><td class="sc">1 / 5</td><td class="sc">2 / 4</td><td>No cost beyond the host disk (10 GiB SSD on the US$4 droplet <a class="c" href="research/sources.md">[S48]</a>). The alternative, managed PostgreSQL, is from US$15 per month single node, US$30 with high availability <a class="c" href="research/sources.md">[S49]</a>; Lightsail US$15 <a class="c" href="research/sources.md">[S50]</a>. Not a current need.</td><td><a href="adr/0001-json-file-store-instead-of-database.md">0001</a></td></tr>
+      <tr><td><b>Server-Sent Events</b> for live updates</td><td>WebSockets; polling; Supabase Realtime (<a href="adr/0011-server-sent-events-for-live-updates.md">ADR 0011</a>)</td><td>The data flow is one-way (server to screens; actions go by POST). SSE reconnects by itself and needs no library (code comments in <code>server.mjs</code>: "live updates, auto-reconnect"). A formal comparison with WebSockets: rationale to confirm with team.</td><td class="sc">5 / 3</td><td class="sc">5 / 5</td><td class="sc">3 / 4</td><td class="sc">3 / 5</td><td>No separate cost: it runs in the same process. Cost of the alternatives (hosted real-time service): <em class="e n">Evidence needed</em>.</td><td><a href="adr/0011-server-sent-events-for-live-updates.md">0011</a></td></tr>
+      <tr><td><b>Ridge regression in plain JavaScript</b></td><td>Standard times only; per-dish average; ML library or hosted service</td><td>No dependency, exact solution, trains in milliseconds, runs on server and browser. Why ridge over simpler averages, and how the penalty 0.6 and the thresholds 40, 25 and 3 were chosen: rationale to confirm with team.</td><td class="sc">4 / 3</td><td class="sc">5 / 3</td><td class="sc">3 / 4</td><td class="sc">3 / 4</td><td>No runtime cost. Price of a hosted ML service: <em class="e n">Evidence needed</em>. Effort to build and evaluate: <em class="e n">Evidence needed</em> (team hours are an <em class="e a">Assumption</em>).</td><td><a href="adr/0003-ridge-regression-prep-time-model.md">0003</a></td></tr>
+      <tr><td><b>Rule-based wait forecast</b> with a model seam</td><td>A learned wait model</td><td>No real queue data exists to learn from; the rule is transparent; <code>setWaitModel</code> keeps the door open.</td><td class="sc">4 / 2</td><td class="sc">5 / 4</td><td class="sc">3 / 4</td><td class="sc">4 / 4</td><td>No runtime cost. Effort for a learned model: <em class="e n">Evidence needed</em>.</td><td><a href="adr/0002-queue-to-kitchen-scheduler.md">0002</a>, <a href="adr/0003-ridge-regression-prep-time-model.md">0003</a></td></tr>
+      <tr><td><b>Recharts</b> (analytics charts)</td><td>Chart.js; D3; hand-drawn SVG (<a href="adr/0012-recharts-and-qrcode-react.md">ADR 0012</a>)</td><td>Declarative charts that fit React. Rationale to confirm with team.</td><td class="sc">4 / 3</td><td class="sc">5 / 5</td><td class="sc">4 / 4</td><td class="sc">3 / 5</td><td>No price gathered: <em class="e n">Evidence needed</em>.</td><td><a href="adr/0012-recharts-and-qrcode-react.md">0012</a></td></tr>
+      <tr><td><b>qrcode.react</b></td><td>Hand-written QR encoder; a third-party QR image web service (<a href="adr/0012-recharts-and-qrcode-react.md">ADR 0012</a>)</td><td>Draws the QR in the browser, so the personal link, which is a secret, is not sent to any third party (our inference; the repository does not record the reason).</td><td class="sc">5 / 4</td><td class="sc">5 / 5</td><td class="sc">5 / 4</td><td class="sc">3 / 3</td><td>No price gathered for this library or for a hosted QR service: <em class="e n">Evidence needed</em>.</td><td><a href="adr/0012-recharts-and-qrcode-react.md">0012</a></td></tr>
+      <tr><td><b>Cloudflare quick tunnel</b> (optional)</td><td>Laptop on Wi-Fi only; static or serverless host; an always-on host; a named tunnel with a domain</td><td>Free, no account, public https address so any phone can scan. Why Cloudflare rather than another tunnel tool: rationale to confirm with team. Limits: address changes each run, no uptime guarantee, exposes the whole app.</td><td class="sc">4 / 2</td><td class="sc">5 / 3</td><td class="sc">1 / 4</td><td class="sc">3 / 4</td><td>No price gathered for the tunnel: <em class="e n">Evidence needed</em>. The alternative of an always-on host is US$4 to US$5 per month at list <a class="c" href="research/sources.md">[S48]</a> <a class="c" href="research/sources.md">[S50]</a>.</td><td><a href="adr/0006-lan-and-cloudflare-tunnel-deployment.md">0006</a></td></tr>
+      <tr><td><b>Power Automate webhook</b> (optional)</td><td>Nothing; direct email or SMS from the server</td><td>Credentials stay out of the app; a business user chooses the action (Teams, email, Excel) with no code change. Why Power Automate in particular: rationale to confirm with team. Licensing of the flow itself (Power Automate is priced at US$15 per user per month on one Microsoft page <a class="c" href="research/sources.md">[S44]</a>) and whether an HTTP trigger needs a premium tier were not verified. <em class="e n">Evidence needed</em></td><td class="sc">5 / 2</td><td class="sc">4 / 3</td><td class="sc">3 / 4</td><td class="sc">5 / 2</td><td>Power Automate is listed at US$15 per user per month <a class="c" href="research/sources.md">[S44]</a>; whether the HTTP trigger needs a premium tier was not verified: <em class="e n">Evidence needed</em>.</td><td><a href="adr/0007-power-automate-webhook-alerts.md">0007</a></td></tr>
+      <tr><td><b>QR secret for guests, HttpOnly cookie roles for staff</b></td><td>SMS or OTP; phone number alone; per-person accounts</td><td>No SMS provider in the project; no app or password for guests. Why shared role PINs rather than per-person accounts: rationale to confirm with team.</td><td class="sc">4 / 2</td><td class="sc">5 / 3</td><td class="sc">3 / 4</td><td class="sc">3 / 4</td><td>No SMS provider is used; the price of SMS or OTP delivery was not gathered: <em class="e n">Evidence needed</em>. A licensed payment aggregator, if added, charges about 2.36% including GST on the fee <a class="c" href="research/sources.md">[S47]</a>.</td><td><a href="adr/0004-qr-session-and-httponly-cookie-roles.md">0004</a></td></tr>
+      <tr><td><b>One action library shared by server and browser</b></td><td>Rules on the server only; rules duplicated</td><td>No drift; testable in Node; enables local mode. Whether local mode was a requirement or a convenience: rationale to confirm with team.</td><td class="sc">4 / 3</td><td class="sc">5 / 4</td><td class="sc">3 / 4</td><td class="sc">4 / 3</td><td>No direct cost. Effort saved by not duplicating rules: <em class="e n">Evidence needed</em>.</td><td><a href="adr/0008-shared-action-code-server-and-browser.md">0008</a></td></tr>
+      <tr><td><b>Supabase client</b> (<code>@supabase/supabase-js</code>)</td><td>Remove it</td><td>Inert unless <code>VITE_SUPABASE_*</code> is set; kept for the static-hosting mirror. It is dead weight for the shipped demo and a candidate to remove or to activate with the SQL design.</td><td class="sc" colspan="4">not scored (not exercised)</td><td>Supabase pricing was not gathered: <em class="e n">Evidence needed</em>.</td><td><a href="adr/0001-json-file-store-instead-of-database.md">0001</a></td></tr>
+    </tbody>
+  </table></div>
+
+  <p><b>Cost evidence column.</b> It shows a sourced figure where the research found one, and otherwise <em class="e n">Evidence needed</em>; it does not mean the cost is zero. Hosting and database prices are vendor list prices from 2026-12-11, not quotes <a class="c" href="research/sources.md">[S48]</a> <a class="c" href="research/sources.md">[S49]</a> <a class="c" href="research/sources.md">[S50]</a>. Devices for the kiosk and staff screens are a separate cost: a Samsung Galaxy Tab A11+ from INR 31,999 with a limited-period bank discount <a class="c" href="research/sources.md">[S51]</a>, and an Epson TM-T82X-461 receipt printer at INR 20,059 including tax from a retailer listing <a class="c" href="research/sources.md">[S52]</a>; kiosk-class hardware: <em class="e n">Evidence needed</em>. The PRD turns these into an illustrative break-even in <a href="prd.html#s11-breakeven">PRD section 11</a>.</p>
+
+  <h3>Seams: where each choice can be swapped</h3>
+  <div class="tw"><table>
+    <thead><tr><th>Concern</th><th>Seam in the code</th><th>What replaces it in production</th></tr></thead>
+    <tbody>
+      <tr><td>Storage</td><td><code>loadOrSeed</code>, <code>persistNow</code>, <code>commit</code> in <code>server.mjs</code></td><td>PostgreSQL behind the same action layer</td></tr>
+      <tr><td>Wait forecast</td><td><code>setWaitModel(model)</code> with <code>predict(state, input, now)</code></td><td>A learned model once real queue data exists</td></tr>
+      <tr><td>Dish durations</td><td><code>predictPrep(model, item, qty, at)</code></td><td>Another regressor with the same shape</td></tr>
+      <tr><td>Payments</td><td><code>payOrder(state, {mode, outcome, idempotencyKey, providerPaymentId})</code>; <code>safeArgs.mode = 'demo'</code> in the server</td><td>A licensed aggregator's signed callback calling the same action</td></tr>
+      <tr><td>Notifications</td><td><code>notify()</code> (in-app only)</td><td>SMS or WhatsApp provider if the business accepts the cost and consent duties</td></tr>
+      <tr><td>Alerts</td><td><code>sendAlert()</code></td><td>Any webhook consumer</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<!-- ============================ 9 ============================ -->
+<section id="s9-nfr">
+  <div class="sec-head"><span class="num">9</span><h2>Non-functional aspects</h2><span class="tag">Security, privacy, scalability, offline behaviour, observability</span></div>
+
+  <h3>Security</h3>
+  <p>Summarised in section 6: server-side role checks with an HttpOnly cookie, a 192-bit personal link secret, per-role redaction, timing-safe comparisons, rate limits, body-size limit. The open weaknesses (W1 to W12) are the production security backlog.</p>
+
+  <h3>Privacy and the DPDP Rules</h3>
+  <p>DineFlow processes personal data: a mobile number, an optional name, party size, order and spend history, and loyalty points tied to the number. India's DPDP Rules were notified on 14 November 2025 with an eighteen-month period for phased compliance; they require a separate consent notice with a stated purpose, allow withdrawal at any time, require rights requests to be answered within a maximum of ninety days, and require affected individuals to be told of a breach without delay. Penalties go up to INR 250 crore for security safeguards, INR 200 crore for breach notification and children's obligations, and INR 50 crore for other violations <a class="c" href="research/sources.md">[S1]</a>. Whether the restaurant is a Data Fiduciary and DineFlow a processor was not researched. <em class="e n">Evidence needed</em> (legal advice). The 72-hour breach window seen in secondary summaries is not verified.</p>
+  <div class="tw"><table>
+    <thead><tr><th>Data</th><th>Where it lives</th><th>Who receives it</th><th>Gap against the Rules</th></tr></thead>
+    <tbody>
+      <tr><td>Phone number, name</td><td><code>customers</code>, copied into each <code>queue</code> entry, in <code>data/demo-db.json</code></td><td>Admin and staff; not kitchen or public; staff screen masks phones</td><td>No consent notice or purpose shown at registration; no withdrawal; copied rather than referenced</td></tr>
+      <tr><td>Orders, spend, loyalty points</td><td><code>orders</code>, <code>customers</code>, <code>loyaltyLog</code></td><td>Admin (loyalty); staff (orders)</td><td>No retention rule; history accumulates indefinitely</td></tr>
+      <tr><td>Personal-link secret</td><td>Queue entry, clear</td><td>Staff and admin; the guest</td><td>Security safeguard: store hashes</td></tr>
+      <tr><td>Alert payloads</td><td>Sent to Power Automate</td><td>The flow owner</td><td>No phone numbers in payloads (tested: "webhook payload has no phone numbers")</td></tr>
+      <tr><td>Traffic when the tunnel is on</td><td>Relayed through Cloudflare's network</td><td>Cloudflare, as relay</td><td>Processor and cross-border questions: <em class="e n">Evidence needed</em></td></tr>
+      <tr><td>Rights requests, erasure, children's data</td><td>None implemented</td><td>-</td><td>No access or erasure function; no age check or parental consent <a class="c" href="research/sources.md">[S1]</a></td></tr>
+    </tbody>
+  </table></div>
+  <p>Payments: the code never handles card data (payment is a simulated button), consistent with the RBI direction that merchants must not store card credentials <a class="c" href="research/sources.md">[S3]</a>. A real integration must keep it that way.</p>
+
+  <h3>Scalability limits</h3>
+  <ul>
+    <li><b>Single process, single writer.</b> Two servers on one <code>DATA_DIR</code> would overwrite each other. <em class="e c">Code-verified</em></li>
+    <li><b>Whole-state work per action.</b> <code>commit()</code> does <code>structuredClone(state)</code>; each change rewrites the whole file; up to four role views are serialised per revision. Measured in this review on a fresh seed (one run on the author's machine, Node 26, not a benchmark): 476 KB of JSON, about 4 ms per clone, under 1 ms to stringify. The cost grows with history. If the 10 days of synthetic history (about 440 KB of the state) are representative and growth is linear, a year would be about 16 MB, which would make the clone take well over 100 ms per action. <em class="e a">Assumption</em> (linear extrapolation of generated data).</li>
+    <li><b>Live connections.</b> The server refuses new event streams above 300.</li>
+    <li><b>Process-wide module state.</b> The active prep model is a module-level variable in <code>engines.js</code>, so one process can serve only one restaurant.</li>
+    <li><b>Crash window.</b> Up to about 400 ms of changes can be lost on a hard crash; normal shutdown flushes.</li>
+    <li><b>Client bundle.</b> In the local build, <code>dist/assets</code> holds a main script of about 600 KB (614,409 bytes) and a second chunk (<code>QueueQr-*.js</code>) of about 310 KB (312,053 bytes), measured as file sizes on disk, not compressed in transit; the build prints a chunk-size warning, as CLAUDE.md notes, and no route-level code splitting is configured (<a href="adr/0009-react-and-vite-frontend.md">ADR 0009</a>). Fine on a LAN; worth splitting for mobile data.</li>
+  </ul>
+  <p>A single outlet's volume is small compared with these limits for a short demo, but the limits are architectural: they are why the roadmap starts with a database.</p>
+
+  <h3>Offline and local-mode behaviour</h3>
+  <ul>
+    <li>After <code>npm install</code> and a build, DineFlow works without internet: server and phones need only the same Wi-Fi. Internet is needed for install, the tunnel and the webhook. <b>One minor gap against the "runs offline" claim:</b> <code>index.html</code> and <code>kiosk.html</code> load the Inter, Plus Jakarta Sans and Cormorant Garamond web fonts from Google Fonts at runtime. Offline, the browser falls back to the system fonts in the <code>font-family</code> lists, so function is unaffected and only typography differs (<a href="adr/0010-tailwind-css-styling.md">ADR 0010</a>). Bundling the fonts locally would close the gap.</li>
+    <li>If a screen loses the server, the kiosk shows a "Reconnecting" bar and registration pauses; the event stream retries every 2 seconds (<code>retry: 2000</code>) and the store resumes; stale snapshots are ignored by revision.</li>
+    <li>With no server at all, local mode runs the same actions in one browser against <code>localStorage</code>. State is not shared between devices, and sign-in is checked in the browser, so it has no real access control.</li>
+    <li>A stored database with <code>meta.version</code> other than 1, or without <code>ingredients</code> or <code>layout</code>, is silently replaced with fresh demo data (<code>loadOrSeed</code>). Treat <code>data/demo-db.json</code> as disposable.</li>
+  </ul>
+
+  <h3>Observability</h3>
+  <ul>
+    <li><b>Present:</b> <code>GET /api/health</code> returns <code>{ok, rev}</code>; a monotonically increasing revision <code>meta.rev</code>; server output in <code>data/server.log</code> when started by the launchers; start-up addresses on the console; the in-app notification log; business analytics (<code>computeAnalytics</code>) and prediction error; optional webhook alerts, which double as monitoring for queue length, late dishes, no-shows and table availability.</li>
+    <li><b>Absent:</b> structured logs, request logging, metrics, error tracking, an audit log of who did what (shared PINs make attribution impossible), alert retry, and automated tests of the analytics.</li>
+  </ul>
+</section>
+
+<!-- ============================ 10 ============================ -->
+<section id="s10-limits">
+  <div class="sec-head"><span class="num">10</span><h2>Known limitations and production roadmap</h2><span class="tag">From proof of concept to a pilot-ready system</span></div>
+  <p>The roadmap follows the phases in <a href="prd.html#s11-plan">PRD section 11</a>. Priorities are the team's judgement (<em class="e a">Assumption</em>): P1 before any real guest data, P2 before real payments, P3 for scale.</p>
+  <div class="tw"><table>
+    <thead><tr><th class="k">Priority</th><th>Item</th><th>Why</th><th>Roadmap step</th></tr></thead>
+    <tbody>
+      <tr><td class="k">P1</td><td>Rotate the committed admin secret; change all default PINs; keep <code>data/</code> out of git</td><td>W7, W8</td><td>Delete <code>data/admin-secret.txt</code> and restart; set PINs in <code>.env</code></td></tr>
+      <tr><td class="k">P1</td><td>Consent notice, purpose, retention, erasure and a breach procedure; legal advice on Data Fiduciary status</td><td>W12, <a class="c" href="research/sources.md">[S1]</a></td><td>Add notice at registration; retention job; delete function</td></tr>
+      <tr><td class="k">P1</td><td>Hash personal-link secrets; stop streaming them in the staff view</td><td>W1</td><td>Store <code>session_token_hash</code>; show QR on demand</td></tr>
+      <tr><td class="k">P1</td><td>Protect table orders; turn <code>demoShortcuts</code> off by default</td><td>W3, W4</td><td>Bind to the seating-session secret or a per-table code</td></tr>
+      <tr><td class="k">P1</td><td>Revoke event streams on logout and expiry; fix rate-limit keys behind a proxy</td><td>W5, W6</td><td>Track token on the SSE client; trusted-proxy header</td></tr>
+      <tr><td class="k">P2</td><td>Move to the relational design: fix the two type mismatches, run the SQL against a real Postgres, migrate behind the same action layer</td><td>Section 3, <a href="adr/0001-json-file-store-instead-of-database.md">ADR 0001</a></td><td>Replace <code>loadOrSeed</code>, <code>persistNow</code>, <code>commit</code></td></tr>
+      <tr><td class="k">P2</td><td>Real payments through a licensed aggregator with signed, idempotent callbacks; never store card data</td><td><a class="c" href="research/sources.md">[S3]</a> <a class="c" href="research/sources.md">[S47]</a></td><td>Call <code>payOrder</code> from the callback; relax the <code>mode = 'demo'</code> constraint</td></tr>
+      <tr><td class="k">P2</td><td>Derive <code>PUBLIC_ACTIONS</code>, <code>KITCHEN_ACTIONS</code>, <code>ADMIN_ACTIONS</code>, <code>authorize()</code> and <code>sanitize()</code> from one registry with per-action metadata</td><td>Today a new action must be added to a set and, for customers, to <code>authorize()</code>; the staff role is "anything not admin", so forgetting to list a new admin action silently grants it to staff</td><td>One table: name, roles, owner check, allowed arguments</td></tr>
+      <tr><td class="k">P2</td><td>Per-user accounts and an audit log; TLS and security headers</td><td>W7, W9</td><td>Supabase Auth in the SQL design, or equivalent</td></tr>
+      <tr><td class="k">P2</td><td>Add Playwright as a declared dev dependency and run <code>scripts/e2e.cjs</code> in CI; add tests for analytics, <code>kitchen_order_delayed</code> and <code>customer_no_show</code> alerts, and the weaknesses above</td><td>No browser-level evidence today; analytics untested</td><td><code>npm i -D playwright</code>, CI job</td></tr>
+      <tr><td class="k">P2</td><td>Re-evaluate the prep-time model on observed cook times; consider standardising features and tuning the penalty; label the Admin screen as demonstration data when the history is synthetic</td><td>Section 5</td><td>Pilot data capture, then offline evaluation</td></tr>
+      <tr><td class="k">P3</td><td>Split <code>actions.js</code> (about 980 lines mixing queue, order, kitchen and admin concerns) by concern</td><td><a href="adr/0008-shared-action-code-server-and-browser.md">ADR 0008</a></td><td>Modules per concern, one registry</td></tr>
+      <tr><td class="k">P3</td><td>Code-split the client bundle (about 600 KB main script, about 310 KB second chunk, on disk)</td><td>Mobile data</td><td>Dynamic imports for admin and charts</td></tr>
+      <tr><td class="k">P3</td><td>Replace the module-level model state in <code>engines.js</code>; make the engine multi-tenant if more than one outlet</td><td>Section 9</td><td>Pass the model in state</td></tr>
+      <tr><td class="k">P3</td><td>Decide on <code>@supabase/supabase-js</code> and <code>db/</code>: activate or remove; <code>public/_redirects</code> hints at static hosting that cannot share state</td><td>Dead weight today</td><td>Remove or wire</td></tr>
+      <tr><td class="k">P3</td><td>Overlap with POS products (inventory, loyalty, floor-plan editor): keep the queue-to-kitchen core, integrate or drop the rest</td><td><a href="prd.html#s5-alternatives">PRD section 5</a></td><td>Feature-gap check before building more</td></tr>
+      <tr><td class="k">P3</td><td>Alert delivery with retry; durable de-duplication</td><td><a href="adr/0007-power-automate-webhook-alerts.md">ADR 0007</a></td><td>Outbox table</td></tr>
+    </tbody>
+  </table></div>
+  <h3>Limitations that are accepted for the proof of concept</h3>
+  <ul>
+    <li>Synthetic data: analytics and model accuracy illustrate what is measured and prove no improvement.</li>
+    <li>Simulated payments, no SMS, no reservations, loyalty without phone verification, simple inventory.</li>
+    <li>Not tested against live accounts: Power Automate, Supabase, the Cloudflare tunnel (stand-in only). The Windows <code>.bat</code> launchers were not run.</li>
+    <li>The browser end-to-end test needs Playwright, which is not a declared dependency, so it fails with a missing-module error on a fresh install.</li>
+  </ul>
+</section>
+
+<!-- ============================ Appendix A ============================ -->
+<section id="appendix-discrepancies">
+  <div class="sec-head"><span class="num">A</span><h2>Appendix A: discrepancies between documents and code</h2><span class="tag">Where the code was trusted</span></div>
+  <p>Found while verifying this document. In each case the code was taken as the truth.</p>
+  <div class="tw"><table>
+    <thead><tr><th class="k">#</th><th>Document says</th><th>Code shows</th></tr></thead>
+    <tbody>
+      <tr><td class="k">1</td><td><code>db/DATABASE_SCHEMA.sql</code> header: "13 tables".</td><td>22 <code>create table</code> statements (also noted in ADR 0001).</td></tr>
+      <tr><td class="k">2</td><td>The SQL is a reviewed production design.</td><td>By reading: <code>recipe_lines.menu_item_id</code> (text) references <code>menu_items.id</code> (serial), and <code>loyalty_log.customer_id</code> (text) references <code>customers.id</code> (uuid). Probably invalid on Postgres. Not executed.</td></tr>
+      <tr><td class="k">3</td><td>The SQL mirrors the app's rules.</td><td>Narrower than the app: three fixed zone names, <code>session_hours</code> limit 1 to 24 (app: 1 to 72), no column for several settings.</td></tr>
+      <tr><td class="k">4</td><td>ADR 0004: customer-only actions require the personal secret, checked in constant time.</td><td>True for cancel, acknowledge, pre-order and pay for pre-orders. Table (<code>qr</code>) orders, and their payments and item cancellation, need no secret (<code>authorize()</code>). <code>openSession</code> compares with <code>===</code> inside <code>actions.js</code>.</td></tr>
+      <tr><td class="k">5</td><td>README and ADR 0004 describe logins with an HttpOnly cookie valid 12 hours.</td><td>Correct for requests; open SSE streams keep the role they had at connection and are not closed at logout or expiry (W5).</td></tr>
+      <tr><td class="k">6</td><td>Architecture overview: "login throttling (10 attempts a minute per address)".</td><td>Correct; the address is the socket address, so behind the tunnel it is the local relay's address for everyone (W6, inferred, not tested).</td></tr>
+      <tr><td class="k">7</td><td>CLAUDE.md: <code>data/</code> is git-ignored and the committed admin secret must be rotated.</td><td>Consistent. The file is in the first commit (<code>35d3c89</code>) and the HEAD tree still lists <code>data/admin-secret.txt</code> and <code>data/server.log</code>; the working branch has them removed from the index.</td></tr>
+      <tr><td class="k">8</td><td>The prep-time model's accuracy "on orders it had not seen" (Admin screen).</td><td>True of the held-out 20% but those rows are synthetic; the Admin screen does not say so (the Analytics page does).</td></tr>
+      <tr><td class="k">9</td><td>Tests: "116 logic checks and 94 server checks".</td><td>Confirmed on 2026-12-11: 116 passed, 0 failed; 94 passed, 0 failed. <code>scripts/e2e.cjs</code> requires <code>playwright</code>, which is not installed, so it cannot run.</td></tr>
+      <tr><td class="k">10</td><td>README and docs: SMS does not exist.</td><td>Confirmed: no SMS code; notices are in-app (<code>notify</code>).</td></tr>
+    </tbody>
+  </table></div>
+  <footer>DineFlow architecture, 2026-12-11. Back to the <a href="prd.html">product requirements</a>, the <a href="research/sources.md">sources</a> or the <a href="../GLOSSARY.md">glossary</a>.</footer>
+</section>
+
+</main>
+</div>
+</body>
+</html>

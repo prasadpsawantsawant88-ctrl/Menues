@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DineFlow: guidelines compliance matrix</title>
+<style>
+:root{
+  --paper:#fafbfa; --ink:#14262b; --ink2:#46595e; --rule:#cfdadb; --wash:#eef3f3;
+  --teal:#0b6e6e; --tealw:#dcefee; --amber:#8a5200; --amberw:#fff0cf; --rose:#9d2446; --rosew:#fbe4ea;
+  --code:#e6ecee; --gold:#e0a526;
+  --serif:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;
+  --sans:"Avenir Next","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+html{scroll-padding-top:1rem;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{margin:0;background:var(--paper);color:var(--ink);font:16.5px/1.68 var(--serif)}
+a{color:var(--teal)}
+a:focus-visible,summary:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+main{padding:2.2rem 2.6rem 5rem;min-width:0;max-width:1260px;margin:0 auto}
+h1,h2,h3,h4{font-family:var(--serif);line-height:1.2;margin:0}
+h2{font-size:1.9rem;letter-spacing:-.01em}
+h3{font-size:1.28rem;margin:2.1rem 0 .6rem}
+h4{font:700 1rem var(--sans);margin:1.4rem 0 .4rem}
+p,ul,ol,dl{margin:.7rem 0;max-width:78ch}
+li{margin:.25rem 0}
+code{font:.86em var(--mono);background:var(--code);padding:.08em .35em;border-radius:3px;overflow-wrap:anywhere}
+
+/* cover */
+.cover{margin:0 0 2.2rem;border:2px solid var(--ink);border-radius:6px;background:#fff;position:relative;overflow:hidden}
+.cover .stub{padding:1.6rem 1.8rem 1.4rem}
+.cover h1{font-size:2.55rem;letter-spacing:-.02em;margin:0 0 .5rem}
+.cover .lede{font-size:1.18rem;color:var(--ink2);margin:0;max-width:62ch}
+.cover .perf{border-top:2px dashed var(--ink);margin:0;position:relative}
+.cover .perf::before,.cover .perf::after{content:"";position:absolute;top:-11px;width:20px;height:20px;border-radius:50%;background:var(--paper);border:2px solid var(--ink)}
+.cover .perf::before{left:-12px}.cover .perf::after{right:-12px}
+.cover dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:.9rem 1.6rem;margin:0;padding:1.2rem 1.8rem 1.4rem;font:13.5px/1.4 var(--sans);max-width:none}
+.cover dt{color:var(--ink2);font-size:12.5px}
+.cover dd{margin:.1rem 0 0;font-weight:700}
+
+/* section header */
+section{padding-top:1.2rem;margin-top:2.4rem;border-top:1px solid var(--rule)}
+.sec-head{display:grid;grid-template-columns:3.4rem 1fr;column-gap:.4rem;align-items:baseline;margin-bottom:.8rem;break-after:avoid}
+.sec-head .num{font:700 2.6rem/1 var(--serif);color:var(--teal);grid-row:1 / span 2}
+.sec-head .tag{font:600 12.5px/1.2 var(--sans);color:var(--teal);border-left:3px solid var(--teal);padding:.15rem .6rem;margin-top:.5rem;justify-self:start;background:var(--tealw)}
+
+/* status chips (same classes as the PRD evidence chips) */
+.e{display:inline-block;font:700 11.5px/1 var(--sans);font-style:normal;padding:.28em .6em;border-radius:3px;white-space:nowrap;vertical-align:.08em}
+.e.s{background:var(--tealw);color:var(--teal)}
+.e.a{background:var(--amberw);color:var(--amber)}
+.e.n{background:var(--rosew);color:var(--rose)}
+.e.c{background:var(--ink);color:#fff}
+
+/* callouts */
+.note,.warn,.stop{font:14.5px/1.55 var(--sans);padding:.8rem 1rem;margin:1.1rem 0;border-left:5px solid var(--teal);background:var(--tealw);max-width:90ch;break-inside:avoid}
+.note p,.warn p,.stop p{margin:.3rem 0;max-width:none}
+.warn{border-color:var(--amber);background:var(--amberw)}
+.stop{border-color:var(--rose);background:var(--rosew)}
+.stop strong:first-child,.warn strong:first-child,.note strong:first-child{display:block;margin-bottom:.15rem}
+
+/* tables */
+.tw{overflow-x:auto;margin:1rem 0}
+table{border-collapse:collapse;width:100%;font:13.5px/1.45 var(--sans)}
+caption{text-align:left;font:700 13.5px var(--sans);padding:0 0 .4rem;color:var(--ink2)}
+th{background:var(--wash);text-align:left;border-bottom:2px solid var(--ink);padding:.5rem .6rem;vertical-align:bottom}
+td{padding:.5rem .6rem;border-bottom:1px solid var(--rule);vertical-align:top}
+td.k,th.k{white-space:nowrap}
+tbody tr:nth-child(even) td{background:#f6f9f9}
+td ul{margin:.1rem 0;padding-left:1.1rem}
+td p{margin:.2rem 0;max-width:none}
+td li{margin:.15rem 0}
+.req{font:italic 14px/1.5 var(--serif);color:var(--ink)}
+.req b{font:700 12px var(--sans);font-style:normal;color:var(--teal)}
+.sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.8rem;margin:1rem 0;max-width:900px}
+.sum div{border:1px solid var(--rule);border-radius:5px;background:#fff;padding:.7rem .9rem;font:13px/1.35 var(--sans)}
+.sum b{display:block;font:700 2rem/1.1 var(--serif)}
+.sum .m b{color:var(--teal)}.sum .p b{color:var(--amber)}.sum .x b{color:var(--rose)}
+dl.def{display:grid;grid-template-columns:minmax(9rem,max-content) 1fr;gap:.35rem 1.2rem;font:14px/1.5 var(--sans);max-width:none}
+dl.def dt{font-weight:700}dl.def dd{margin:0}
+footer{margin-top:3rem;padding-top:1rem;border-top:1px solid var(--rule);font:13px var(--sans);color:var(--ink2)}
+
+@media (max-width:920px){
+  main{padding:1.4rem 1.1rem 4rem}
+  .cover h1{font-size:2rem}
+  .sec-head{grid-template-columns:2.6rem 1fr}.sec-head .num{font-size:2rem}
+  dl.def{grid-template-columns:1fr}
+}
+@page{size:A4 landscape;margin:13mm 12mm}
+@media print{
+  body{font-size:10.5pt;background:#fff}
+  main{padding:0;max-width:none}
+  h2,h3,h4,caption{break-after:avoid}
+  tr,.note,.warn,.stop,.cover,.sum div{break-inside:avoid}
+  .tw{overflow:visible}
+  table{font-size:8.6pt}
+  a{color:inherit}
+  thead{display:table-header-group}
+}
+</style>
+</head>
+<body>
+<main>
+
+<header class="cover">
+  <div class="stub">
+    <h1>Guidelines compliance</h1>
+    <p class="lede">A traceability matrix from the course guidelines (the opening AIM and the ten numbered points) to the evidence in this repository, with a strict status for each row and the concrete fix for every gap. This is the second pass, after the fix round.</p>
+  </div>
+  <hr class="perf">
+  <dl>
+    <div><dt>Product</dt><dd>DineFlow</dd></div>
+    <div><dt>Repository</dt><dd>Menues (also the demo restaurant's name)</dd></div>
+    <div><dt>Course</dt><dd>MBA Big Data / Digital Transformation, group project</dd></div>
+    <div><dt>Review date</dt><dd>2026-12-11 (post-fix-round pass)</dd></div>
+    <div><dt>Branch</dt><dd>refactor/restructure-and-docs</dd></div>
+    <div><dt>Companions</dt><dd><a href="prd.html">prd.html</a>, <a href="architecture.html">architecture.html</a></dd></div>
+  </dl>
+</header>
+
+<section id="summary" style="border-top:0;margin-top:0;padding-top:0">
+  <div class="sec-head"><span class="num">S</span><h2>Summary</h2><span class="tag">11 rows: the AIM and Guidelines 1 to 10</span></div>
+  <div class="sum">
+    <div class="m"><b>8</b>Met<br>AIM, 1, 3, 4, 5, 7, 9, 10</div>
+    <div class="p"><b>3</b>Partial<br>2, 6, 8</div>
+    <div class="x"><b>0</b>Missing</div>
+    <div><b>0</b>Failed extra checks<br>8 checks, 3 with notes</div>
+  </div>
+  <p>The first pass found 7 Met and 4 Partial. The fix round closed Guideline 9 (costs, hosting and hardware prices, an illustrative break-even, KPI measurement, phase effort and go/no-go rules) and tidied every source mismatch found earlier. The three rows still Partial now wait on input that only the team members can supply: real stakeholder research (Guideline 2), their own written rationale for the technology choices (Guideline 6), and naming the AI tools and recording who owned which decision (Guideline 8). No agent can close these by editing, and none of them should be filled with invented text. Section 3 lists exactly what the team must supply.</p>
+  <div class="note">
+    <strong>How this review was done</strong>
+    <p>Every cited section was opened and read, not only its heading. Statuses are literal: <span class="e s">Met</span> the requirement is satisfied by content that exists now; <span class="e a">Partial</span> it is addressed but a material part is missing, unvalidated or waiting on the team; <span class="e n">Missing</span> nothing addresses it. A document that honestly says "we did not do this" is credited for honesty, not for the requirement. Statuses were set against the text of <code>Guidelines.txt</code>, quoted word for word below. The second pass re-ran the link script, the number check, the source cross-check and both test suites, and recomputed the break-even arithmetic by hand.</p>
+    <p>Not done: the live source pages behind [S1] to [S52] were not re-fetched. Source checks compare the PRD, the architecture document and <code>research/findings.md</code> with <code>research/sources.md</code>, and the code checks compare the architecture document and the new ADRs with the code.</p>
+  </div>
+</section>
+
+<section id="matrix">
+  <div class="sec-head"><span class="num">1</span><h2>Traceability matrix</h2><span class="tag">Requirement, evidence, status, gap and fix</span></div>
+  <p>Links are relative to <code>docs/</code>. Owners in the fix column: <b>A</b> everything outside <code>docs/research</code> and the three HTML deliverables; <b>B</b> <code>docs/research/</code>; <b>C</b> <code>docs/prd.html</code> and <code>docs/architecture.html</code>; <b>Team</b> input only the team members can supply.</p>
+  <div class="tw">
+  <table>
+    <caption>Guidelines to evidence</caption>
+    <thead><tr><th class="k">Row</th><th style="min-width:15rem">Requirement (verbatim from Guidelines.txt)</th><th style="min-width:19rem">Evidence checked</th><th class="k">Status</th><th style="min-width:20rem">Gap and concrete fix</th></tr></thead>
+    <tbody>
+
+    <tr id="r-aim"><td class="k"><b>AIM</b></td>
+      <td><p class="req"><b>AIM of the project:</b> The objective is to design a business-led digital transformation, not merely develop a technology solution.</p></td>
+      <td><ul>
+        <li><a href="prd.html#s0-aim">prd.html#s0-aim</a>: starts from a business problem (two sequential waits), a "transformation at a glance" table that separates what changes in the process, what stays human and what is automated.</li>
+        <li><a href="prd.html#s5-alternatives">prd.html#s5-alternatives</a>: the recommended route puts process redesign first (option B as baseline and control) and states "If B delivers most of the benefit, stop."</li>
+        <li><a href="prd.html#s6-to-be">prd.html#s6-to-be</a>: "Transformation enablers beyond the software" (role change, process rules, data governance, measurement).</li>
+        <li><a href="prd.html#s11-plan">prd.html#s11-plan</a>: Phase 0 is a paper baseline before any build, and each phase now has a go/no-go rule tied to a KPI; <a href="prd.html#s12-poc">#s12-poc</a> says the PoC "exists to test the design, not to demonstrate value".</li>
+      </ul></td>
+      <td class="k"><span class="e s">Met</span></td>
+      <td><p>The design stance is business-led and the documents say so with evidence. The weaker foundations (no primary research) are counted once, under Guideline 2, so this row is not double-penalised. No fix of its own.</p></td></tr>
+
+    <tr id="r-g1"><td class="k"><b>G1</b></td>
+      <td><p class="req"><b>1.</b> Understand the business landscape: A bird's-eye view of the business, key processes, dependencies and challenges before proposing solutions.</p></td>
+      <td><ul>
+        <li><a href="prd.html#s1-landscape">prd.html#s1-landscape</a>: ten-row market table, each fact with its [S#] and quality (India figures from [S12], [S13], [S14], [S15], [S16]); a key-process table of eight processes with who, depends-on and typical challenge; a service-cycle diagram; "Dependencies and challenges that shape the design" (closed loop, kitchen clock, staff, data and payment rules, margins).</li>
+        <li><a href="research/findings.md">research/findings.md</a> section 1 holds the same figures; every number in the PRD table matches it.</li>
+      </ul></td>
+      <td class="k"><span class="e s">Met</span></td>
+      <td><p>Landscape comes before solutions (section 1 precedes sections 5 to 9). The process model is a generic full-service restaurant, labelled Assumption, and three market facts are listed as not found (organised share, dine-in versus delivery split, outlet P&amp;L). Both are disclosed, so no fix is required. Optional: validate the process table on site once the research under Guideline 2 happens.</p></td></tr>
+
+    <tr id="r-g2"><td class="k"><b>G2</b></td>
+      <td><p class="req"><b>2.</b> Engage with stakeholders: Interact with relevant stakeholders to understand their pain points, unmet needs, expectations and priorities.</p></td>
+      <td><ul>
+        <li><a href="prd.html#s2-stakeholders">prd.html#s2-stakeholders</a>: six stakeholder groups (diners, front of house, kitchen, owner, regulator, payment provider). Pain points are sourced; every "Needs", "Expectations" and "Priority" cell is labelled Assumption; a banner says "Industry evidence, not primary interviews". New: a stakeholder map, itself labelled Assumption.</li>
+        <li><a href="research/primary-research-plan.md">research/primary-research-plan.md</a> (new): sixteen research items tied to gaps in findings.md; proposed samples (12 to 15 diner interviews plus a 6-question survey for 60 to 100 responses, 3 to 4 hosts, 2 to 3 kitchen leads, 1 to 2 owners); interview guides; a time-and-motion protocol (two observers, at least four service periods, shared clock, observer-agreement check); a DPDP-aware consent design. It states in its first lines: "proposal only. No interviews, observations or surveys have been done".</li>
+        <li><a href="prd.html#s13-next">prd.html#s13-next</a>: items 1 and 2 now point to the plan and summarise it ("A proposal, not results"); owner and date: "TBD by team". <a href="research/findings.md">research/findings.md</a> still opens with "We have NO primary stakeholder research."</li>
+      </ul></td>
+      <td class="k"><span class="e a">Partial</span></td>
+      <td>
+        <p><b>Judgement.</b> The documents are honest and the plan is now concrete enough to execute. It is still a plan: the guideline asks the team to <em>interact</em>, and nobody has been interviewed, surveyed or observed, and the PoC has not been shown to a host, cook or owner. Every owner and date in the plan is "TBD by team", and the go/no-go thresholds are "TBD by team". Without the research, the "Needs", "Expectations" and "Priority" cells stay inferred. This row cannot become Met by editing.</p>
+        <p><b>Team must supply:</b> (1) a named owner and a date for each activity in the plan; (2) the wait and walk-away thresholds that would make the team proceed or stop, fixed before collecting data; (3) the research itself, even a reduced round if time is short (for example two or three restaurant staff or owners, a handful of diners, and a PoC walkthrough with one host), recorded honestly with the real sample size.</p>
+        <p><b>Then B</b> stores dated notes in <code>docs/research/interviews/</code>. <b>Then C</b> replaces the matching "Assumption" cells in prd.html section 2 and keeps the label on whatever stays unvalidated. Agents must not invent interview content.</p>
+        <p><b>Small fix (B and C).</b> The plan numbers its research items R1 to R16, and the PRD reuses those labels in <code>#s11-kpis</code> ("How measured": R7, R8, R10, R13) and in the plan summary in <code>#s13-next</code>, while PRD section 8 already uses R1 to R19 for requirements. A reader cannot tell which is meant. Rename the research items (for example RQ1 to RQ16) in the plan (B) and both PRD places (C).</p>
+      </td></tr>
+
+    <tr id="r-g3"><td class="k"><b>G3</b></td>
+      <td><p class="req"><b>3.</b> Diagnose and identify opportunities: Analyse the (AS-IS) situation, identify inefficiencies, bottlenecks, gaps and opportunities for improvement.</p></td>
+      <td><ul>
+        <li><a href="prd.html#s3-as-is">prd.html#s3-as-is</a>: a twelve-step AS-IS swimlane; six numbered bottlenecks B1 to B6, each with a step, the inefficiency and its evidence or "Evidence needed". B5 now carries a sourced data point (a US dinner house: pre-process about 9 minutes, post-process about 10, between-customer about 4 [S26]) used for its method, not as an Indian benchmark. "The size of the prize, honestly stated" (up to nearly 15% revenue is an upper bound from one simulation [S20]).</li>
+        <li><a href="prd.html#s4-opportunities">prd.html#s4-opportunities</a>: nine opportunities O1 to O9, each linked to a bottleneck, labelled process or data or rules lever, with evidence; O1 and O3 are noted as achievable on paper.</li>
+        <li><a href="research/findings.md">research/findings.md</a> section 3; <a href="research/primary-research-plan.md">primary-research-plan.md</a> section 4 for how the AS-IS would be measured.</li>
+      </ul></td>
+      <td class="k"><span class="e s">Met</span></td>
+      <td><p>The analysis is real, traceable and separates process levers from software. The AS-IS is of a generic restaurant, not an observed one (labelled Assumption); B2, B3 and B5 have no Indian quantification. Validation by observation is planned and falls under the Guideline 2 work. No separate fix.</p></td></tr>
+
+    <tr id="r-g4"><td class="k"><b>G4</b></td>
+      <td><p class="req"><b>4.</b> Explore alternative solutions: Think beyond automation. Consider process redesign, even a mix of manual/automated tasks.</p></td>
+      <td><ul>
+        <li><a href="prd.html#s5-alternatives">prd.html#s5-alternatives</a>: seven options (do nothing; process redesign only; manual plus automated mix; low-code; buy a SaaS suite; custom build; hybrid), with sourced list prices where found and "Evidence needed" where not; a comparison on complexity, cost, scalability, flexibility and fit; a recommendation with reasoning ("Fit is a gate, not a weight"; "Start with B, because it is the control"). Options E, F and G now carry corrected Square per-device subscriptions and hosting and hardware list prices ([S39], [S48] to [S52]).</li>
+        <li><a href="research/findings.md">research/findings.md</a> section 4 (price table) supplies the numbers.</li>
+      </ul></td>
+      <td class="k"><span class="e s">Met</span></td>
+      <td><p>Directly answers "think beyond automation": options B and C are non-software or mixed, and the recommendation starts with B. It also admits that the PoC implements option F while recommending option G. Open items (a feature-gap check against Petpooja, Square and TouchBistro; no build-versus-buy benchmark) are stated. No fix required.</p></td></tr>
+
+    <tr id="r-g5"><td class="k"><b>G5</b></td>
+      <td><p class="req"><b>5.</b> Define the transformation blueprint: Visualise the desired future state (TO-BE), solution framework, key components, integrations scope.</p></td>
+      <td><ul>
+        <li><a href="prd.html#s6-to-be">prd.html#s6-to-be</a>: TO-BE swimlane; an eleven-step table marking each step manual or automated, tied to named functions; a four-layer solution framework (channels, rules, data, integrations).</li>
+        <li><a href="prd.html#s7-scope">prd.html#s7-scope</a>: scope split into PoC, first pilot and later; an integrations table with PoC state and production approach; non-goals.</li>
+        <li><a href="prd.html#s8-requirements">prd.html#s8-requirements</a>: R1 to R19 and N1 to N8, each with acceptance criteria and a named check.</li>
+        <li><a href="architecture.html#s1-context">architecture.html#s1-context</a>, <a href="architecture.html#s2-components">#s2-components</a>, <a href="architecture.html#s7-deployment">#s7-deployment</a>: context, container, data-flow and deployment diagrams.</li>
+      </ul></td>
+      <td class="k"><span class="e s">Met</span></td>
+      <td><p>Future state, components and integration scope are all shown, and the integrations table distinguishes built, simulated and not built. No fix required.</p></td></tr>
+
+    <tr id="r-g6"><td class="k"><b>G6</b></td>
+      <td><p class="req"><b>6.</b> Make informed technology choices: Identify technology levers and combinations with justification for complexity, cost, scalability and flexibility.</p></td>
+      <td><ul>
+        <li><a href="architecture.html#tech-selection">architecture.html#tech-selection</a>: thirteen choices, each with rejected alternatives, a reason "as far as the repository shows", chosen/alternative scores on complexity, cost, scalability and flexibility, a new <b>cost evidence</b> column and the ADR number. The column uses sourced list prices where they exist (hosting [S48], [S49], [S50]; Power Automate [S44]; payment fee [S47]; devices [S51], [S52]) and says "Evidence needed" where not, and it states that this does not mean the cost is zero. The scores remain labelled Assumption.</li>
+        <li><a href="prd.html#s9-technology">prd.html#s9-technology</a>; <a href="adr/README.md">adr/README.md</a> with <a href="adr/0001-json-file-store-instead-of-database.md">ADR 0001</a> to <a href="adr/0012-recharts-and-qrcode-react.md">0012</a>. ADR 0009 to 0012 (React and Vite, Tailwind, Server-Sent Events, Recharts and qrcode.react) are new and close the "no ADR" gap; ADR 0004 now lists the known weaknesses and matches architecture.html section 6.</li>
+      </ul></td>
+      <td class="k"><span class="e a">Partial</span></td>
+      <td>
+        <p><b>Gap.</b> The structure, the cost evidence and the records now exist, but the justification is still not the team's. All twelve ADRs, and about ten rows of the technology table, still say "rationale to confirm with team"; the new ADRs state the options and consequences from the code and then hand the "why" back to the team. The 1 to 5 scores are the reviewer's reconstruction and say that "the repository holds no record that these scores were discussed". Several cost cells are "Evidence needed" (SMS delivery, Supabase, tunnel, kiosk-class hardware). The row cannot become Met without the team's own reasons.</p>
+        <p><b>Team must supply (then A):</b> in each of <code>docs/adr/0001</code> to <code>0012</code>, replace "Rationale to confirm with team" with 2 to 4 sentences written by the person who made the decision, plus the date. Agents may not draft these.</p>
+        <p><b>Team must supply (then C):</b> confirm or change the 1 to 5 scores in <code>architecture.html#tech-selection</code> and say who scored them; C then removes the "rationale to confirm" wording from the table rows to match the ADRs.</p>
+        <p><b>Optional (B):</b> prices for SMS or OTP delivery and for kiosk-class hardware, to turn the remaining "Evidence needed" cost cells into figures.</p>
+      </td></tr>
+
+    <tr id="r-g7"><td class="k"><b>G7</b></td>
+      <td><p class="req"><b>7.</b> Apply a technology selection strategy: Explain why a particular technology or combination of technologies is appropriate to dictate the solution.</p></td>
+      <td><ul>
+        <li><a href="architecture.html#tech-selection">architecture.html#tech-selection</a>, "The strategy behind the choices": zero friction to run; one rule set in two places; boring where possible and deliberate where it matters; every choice behind a seam; buy commodity and build the differentiator. A table of seams shows what replaces each choice in production.</li>
+        <li><a href="prd.html#s5-alternatives">prd.html#s5-alternatives</a> "Recommendation and reasoning" (fit as a gate; why not low-code; why not simply buy) and <a href="prd.html#s9-technology">prd.html#s9-technology</a> (the principle, with the deciding reason and record per need, now pointing to ADR 0009 to 0012).</li>
+      </ul></td>
+      <td class="k"><span class="e s">Met</span></td>
+      <td><p>A stated strategy exists and is applied consistently, and it explains the combination (plain Node and a shared rule library for the PoC; a hybrid of bought commodity parts and a built core for production). The unexplained individual choices are tracked under Guideline 6. No separate fix.</p></td></tr>
+
+    <tr id="r-g8"><td class="k"><b>G8</b></td>
+      <td><p class="req"><b>8.</b> Use Gen-AI as an enabler, not the decision-maker: Demonstrate independent thinking, architectural judgement. AI-assisted and vibe-coding are welcome, but students must own and understand the decisions, design and resulting solution.</p></td>
+      <td><ul>
+        <li><a href="prd.html#s10-genai">prd.html#s10-genai</a>: no generative AI at run time; the only learned component is a ridge model for dish duration, bounded (clamped to 0.5 to 3 times standard, owner off-switch); a "Who decides what" table; a frank "Why the 0.8-minute error must not be read as a result"; "How AI coding assistants were used, and what the team owns".</li>
+        <li><a href="architecture.html#s5-ml">architecture.html#s5-ml</a> and <a href="adr/0003-ridge-regression-prep-time-model.md">adr/0003-ridge-regression-prep-time-model.md</a>.</li>
+        <li><a href="../README.md#ai-assisted-development">README.md#ai-assisted-development</a> and <a href="../CLAUDE.md">CLAUDE.md</a> (disclosure; "the team makes and owns the decisions"). The README placeholder is now an explicit "TODO for the team".</li>
+        <li><a href="research/findings.md">research/findings.md</a> section 6.</li>
+      </ul></td>
+      <td class="k"><span class="e a">Partial</span></td>
+      <td>
+        <p><b>Judgement.</b> The system design is a good example of AI as enabler: the human stays in the loop, the model is bounded and honestly evaluated, and the disclosure is plain. What is still not evidenced is the second half of the guideline, that students "own and understand the decisions". The README still does not name the tools used, the decision records were reconstructed from code by an AI assistant, PRD section 10 still says there are "no meeting notes or decision log", and no decision-ownership table exists. This row stays Partial until the team supplies the following.</p>
+        <p><b>Team must supply (then A):</b> in <code>README.md#ai-assisted-development</code>, replace the "TODO for the team" with the actual tools and which parts of the code each was used for. Keep the existing sentence that the team owns the decisions.</p>
+        <p><b>Team must supply (then A):</b> the ADR rationales listed under Guideline 6. These are the main evidence of ownership.</p>
+        <p><b>Team must supply (then C):</b> a short table in <code>prd.html#s10-genai</code>: decision, who made it, date, what the AI proposed, what the team chose or changed. Also each member should be ready to explain the scheduling rule, the model and its limits, the role model and why the recommendation is a hybrid; the PRD already says so.</p>
+      </td></tr>
+
+    <tr id="r-g9"><td class="k"><b>G9</b></td>
+      <td><p class="req"><b>9.</b> Demonstrate business value: Articulate the expected benefits, implementation considerations, costs, risks and measurable outcomes.</p></td>
+      <td><ul>
+        <li><a href="prd.html#s11-benefits">prd.html#s11-benefits</a>: five benefits, each with mechanism and the strength of evidence (for example "an upper bound, not a forecast").</li>
+        <li><a href="prd.html#s11-kpis">#s11-kpis</a>: ten KPIs with baseline, target, metric source and a new "How measured" column naming the field in <code>src/lib/analytics.js</code> (for example <code>kpis.predictionError</code>, <code>kpis.abandonRate</code>) and being explicit where the app does not yet compute it (no-show rate, food waste, loyalty repeat rate, tap compliance, RevPASH).</li>
+        <li><a href="prd.html#s11-costs">#s11-costs</a>: hardware and hosting now have list prices ([S48] to [S52]); a new "Illustrative break-even and payback" worksheet (formulas, named inputs, three routes). <a href="prd.html#s11-plan">#s11-plan</a>: four phases with indicative duration and effort (about 4, 6, 8 and 12 weeks; 80, 160, 240 and 400 hours, all Assumption) and a go/no-go rule per phase tied to a KPI or to the break-even. <a href="prd.html#s11-risks">#s11-risks</a>: K1 to K13.</li>
+        <li><a href="research/findings.md">research/findings.md</a> sections 7 to 9.</li>
+      </ul></td>
+      <td class="k"><span class="e s">Met</span></td>
+      <td>
+        <p><b>Judgement.</b> All five named parts are now articulated, costed from sourced list prices, tied to measurable fields, and honest about what is unknown. I recomputed every figure in the break-even worksheet by hand and all agree: net contribution per extra cover INR 138.2; break-even covers per month 225, 242 and 378; payback at 300 covers 4.8, 8.5 and 16.4 months; with labour valued at zero 116 and 64 for the second and third routes; hardware INR 84,057. The worksheet is clearly marked "illustrative arithmetic, not a forecast", says the figure of 300 covers "is not an estimate", and keeps the unmeasured benefit side open. I judged the row on articulation, as the guideline words it, not on measured outcomes, which only a pilot can produce.</p>
+        <p><b>Remaining, none blocking:</b> <b>Team</b> replaces the assumed inputs (average check INR 500, margin 30%, labour INR 1,000 an hour, exchange rate INR 90 per US$1, hours per phase) with its own judgement, names an owner for each phase ("TBD by team" today) and sets the thresholds the go/no-go rules refer to. <b>Team</b> obtains written quotes for the chosen route. These move the numbers, not the status.</p>
+      </td></tr>
+
+    <tr id="r-g10"><td class="k"><b>G10</b></td>
+      <td><p class="req"><b>10.</b> Build a proof of concept were [sic] possible: The quality of the prototype matters, but the quality of the underlying thinking matters more.</p></td>
+      <td><ul>
+        <li><a href="prd.html#s12-poc">prd.html#s12-poc</a>: screens and routes, five screenshots, requirement-to-PoC traceability, test evidence, "what the PoC does and does not show", known limitations. <a href="prd.html#s8-requirements">#s8-requirements</a> maps R1 to R19 to named checks.</li>
+        <li><a href="../README.md#quick-start">README.md#quick-start</a>, <a href="demo-scenarios.md">demo-scenarios.md</a>, <a href="screenshots/kiosk-token-qr.png">screenshots/</a>.</li>
+        <li>Re-run today after the fix round: <code>node scripts/test-engines.mjs</code> gave 116 passed, 0 failed; <code>node scripts/test-server.mjs</code> gave 94 passed, 0 failed, as the PRD states.</li>
+      </ul></td>
+      <td class="k"><span class="e s">Met</span></td>
+      <td><p>A working, tested PoC that runs on a local network, with documents that say what it does not prove (synthetic data, simulated payments, no browser-level test because Playwright is not a dependency, Windows launchers not run). No fix required. Do not add Playwright on this branch: it is a dependency change.</p></td></tr>
+
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section id="extra">
+  <div class="sec-head"><span class="num">2</span><h2>Extra checks</h2><span class="tag">Sources, links, hygiene, claims</span></div>
+  <div class="tw">
+  <table>
+    <caption>Results of checks a to h (second pass)</caption>
+    <thead><tr><th class="k">Check</th><th class="k">Result</th><th>What was done and what was found</th><th style="min-width:16rem">Failures and fixes (location, owner)</th></tr></thead>
+    <tbody>
+
+    <tr id="x-a"><td class="k"><b>a.</b> No fabricated or unsourced statistics</td>
+      <td class="k"><span class="e a">Pass with notes</span></td>
+      <td>
+        <p>Method: extracted every figure on every line of <code>prd.html</code> (108 lines with an [S#] tag) and <code>architecture.html</code> (16 lines) and tested each against <code>findings.md</code> and <code>sources.md</code> by script, then read the mismatches by hand. Also listed every figure with a percent sign, currency or "crore" on lines without an [S#] tag.</p>
+        <p>Result: every external figure matches its finding. Unmatched numbers are all repository constants (0.6, 0.78, 1.07, 1.15, 1.40, ADR numbers), the prose ratio "1.7 times", and the hardware total INR 84,057, which I recomputed (2 tablets at 31,999 plus a printer at 20,059). No cited source number is above [S52]. The new hosting and hardware figures match their findings and entries: Droplets US$4, 6, 12, 18 [S48]; managed PostgreSQL from US$15 [S49]; Lightsail US$5 and Lightsail database US$15 [S50]; tablet from INR 31,999 [S51]; printer INR 20,059, shown as 16,999 plus 18% GST [S52], and 16,999 times 1.18 is 20,059. The B5 table-turn figures (about 9, 10 and 4 minutes) match the <code>findings.md</code> text for [S26]. The break-even arithmetic was recomputed by hand (see Guideline 9).</p>
+        <p>Spot-check of 20 findings against <code>sources.md</code> entries: source number, publisher, date and trust level agree in all 20 (S1, S3, S5, S8, S9, S10, S12 to S16, S18, S20, S21, S24, S26, S27, S31, S32, S33, S39). The trust tally (8, 14, 6, 17, 7 = 52) adds up and matches the entries; the PRD's weak-source list (S4, S17, S29, S33, S35, S36, S38) matches; every one of S1 to S52 is now cited in <code>findings.md</code>.</p>
+        <p><b>Closed since the first pass:</b> the S39 device-price contradiction (now per-device subscriptions, "not hardware prices", in sources, findings and the PRD); the Harris 2003 attribution (now stated in S31); S21 and S26 trust (venue and DOI verified, S26 read in full); S22 and S38 orphans (now cited).</p>
+      </td>
+      <td><ul>
+        <li><b>1.</b> Label collision: research items R1 to R16 in <code>research/primary-research-plan.md</code> and in <code>prd.html#s11-kpis</code> ("How measured") and <code>#s13-next</code> clash with requirements R1 to R19 in <code>prd.html#s8-requirements</code>. Rename the research items (RQ1 to RQ16). Owners B and C.</li>
+        <li><b>2.</b> S3: the re-check on the RBI page was "still done through the same summarising reader" (its own entry says so). Confirm the quoted paragraphs against the page itself before the final submission. Owner Team (B updates the entry).</li>
+        <li><b>3.</b> S52 is a retailer listing (reputable secondary) and S51 includes a limited-period bank discount; both are disclosed in the PRD. Not a failure; re-check prices if the break-even is quoted later.</li>
+      </ul></td></tr>
+
+    <tr id="x-b"><td class="k"><b>b.</b> Every research claim cites sources.md</td>
+      <td class="k"><span class="e s">Pass</span></td>
+      <td><p>Went through every bullet and table row of <code>findings.md</code>. All 52 sources are defined in <code>sources.md</code> and every [S#] resolves; none is orphaned. The lines with no [S#] are labelled "Not found, evidence needed", "Note", "Assumption" or "team's inference", or are list headings. The breach bullet that lacked a tag now carries [S1]. The PRD and the architecture document state the same rule ("External facts and figures come only from research/findings.md and research/sources.md").</p></td>
+      <td><ul><li>None.</li></ul></td></tr>
+
+    <tr id="x-c"><td class="k"><b>c.</b> Links work</td>
+      <td class="k"><span class="e s">Pass</span></td>
+      <td><p>Re-ran the script that resolves every relative link and image in <code>README.md</code>, <code>CLAUDE.md</code>, <code>GLOSSARY.md</code>, all <code>docs/**/*.md</code> and <code>docs/*.html</code> (28 files, 516 links), tests that the target exists, and tests that each <code>#fragment</code> exists as an element id (HTML) or as a GitHub-style heading slug (Markdown). Result: 0 broken, including the README link to this page and the new links to ADR 0009 to 0012 and to the research plan.</p></td>
+      <td><ul><li>None outstanding. Note for the coordinator: <code>docs/prd.html</code>, <code>docs/architecture.html</code>, <code>docs/research/</code> (three files) and this page are still untracked (<code>??</code> in <code>git status</code>), while the README and ADRs link to them. They must be added to the index before the commit or the links break in the commit.</li></ul></td></tr>
+
+    <tr id="x-d"><td class="k"><b>d.</b> HTML loads nothing external</td>
+      <td class="k"><span class="e s">Pass</span></td>
+      <td><p>Searched <code>docs/*.html</code> for link and script tags, CSS import rules, <code>url(</code> with a web address, src or href attributes holding a web address, iframes, objects, custom font rules and font-service names. None found. The only <code>url(</code> uses are in-page marker references. The only images in the PRD point to <code>screenshots/*.png</code> in the repository. The two web-address strings in the architecture document are diagram labels. Fonts are system font stacks. This page follows the same rules.</p></td>
+      <td><ul><li>Outside the scope of this check but worth knowing: the application's own <code>index.html</code> and <code>kiosk.html</code> load web fonts from Google Fonts. The fix round disclosed this honestly in architecture.html section 9, prd.html section 12 and ADR 0010 (system fonts are the fallback). <code>README.md</code> line 15 still says "After that DineFlow runs offline on your Wi-Fi" with no font caveat. Add "(web fonts fall back to system fonts offline)". Owner A, low severity.</li></ul></td></tr>
+
+    <tr id="x-e"><td class="k"><b>e.</b> Naming rule</td>
+      <td class="k"><span class="e s">Pass</span></td>
+      <td><p>README lines 1 to 3 say it plainly: "<b>DineFlow</b> is the product ... <b>Menues</b> is this repository (and the name of the demo restaurant in the seed data)". The same sentence appears in <code>CLAUDE.md</code> (with "rename neither"), <code>GLOSSARY.md</code>, and the covers of the PRD and the architecture document. <code>package.json</code> name is still <code>dineflow</code>. No spaced or lower-case variants of the product name appear in prose, including the new ADRs and the research plan. "Menues" in the UI (page titles, <code>src/components/Brand.jsx</code>, <code>restaurantName</code> in <code>src/lib/seed.js</code>) is the demo restaurant's brand, consistent with the rule and correctly left unchanged.</p></td>
+      <td><ul><li>None.</li></ul></td></tr>
+
+    <tr id="x-f"><td class="k"><b>f.</b> AI disclosure</td>
+      <td class="k"><span class="e a">Pass with notes</span></td>
+      <td><p>README has a visible "AI-assisted development" section near the end. It says parts of the implementation were written with AI coding assistants, that the restructuring and documentation were prepared with Claude Code on the team's instructions without changing behaviour, and that the team makes and owns the decisions. It is neither hidden nor overstated, and the former awkward placeholder is now an explicit "TODO for the team". <code>CLAUDE.md</code> and PRD section 10 repeat it. A search of all files (excluding <code>node_modules</code>, <code>dist</code>, <code>data</code>, <code>.git</code>) for co-author trailers, an Anthropic no-reply address, tool-generated-by footers, and the robot emoji found nothing in project files. The three existing commits (35d3c89, 92ea92a, a197c03) carry no trailers.</p></td>
+      <td><ul>
+        <li>The README TODO is still unfilled: the tools and the parts of the code are unnamed. Owner Team, then A (see Guideline 8).</li>
+        <li>For the coordinator: the harness instructions for this session ask commit messages to end with an AI co-author line, while the task rules say no AI-attribution trailers. Decide before the commit; the README disclosure is the team's honest channel either way.</li>
+      </ul></td></tr>
+
+    <tr id="x-g"><td class="k"><b>g.</b> Secret hygiene</td>
+      <td class="k"><span class="e a">Pass with notes</span></td>
+      <td><p><code>git ls-files</code> (107 paths) contains no path under <code>data/</code>, <code>node_modules/</code> or <code>dist/</code>, and no <code>.env</code> except <code>.env.example</code>. The staged changes delete <code>data/admin-secret.txt</code> and <code>data/server.log</code>; <code>.gitignore</code> lists <code>node_modules</code>, <code>dist</code>, <code>.env*</code> and <code>data/</code>. The file is still in history: <code>35d3c89</code> (first commit) and HEAD both contain it. The docs now say so and say to rotate it in five places: <code>README.md</code> (security model, "Rotate the admin secret"), <code>docs/configuration.md</code> (the admin-secret row), <code>CLAUDE.md</code>, <code>prd.html#s11-risks</code> K6, and <code>architecture.html#s6-security</code> W8 with P1 in <code>#s10-limits</code>.</p></td>
+      <td><ul>
+        <li><b>Still not rotated on this machine.</b> The local <code>data/admin-secret.txt</code> has the same hash as the committed copy in HEAD. Rotation is a team action (stop the server, delete the file, start again; the server regenerates it). I did not do it.</li>
+        <li>History still holds the secret; if the repository is shared beyond the team, rewriting history is a team decision (the PRD already says so).</li>
+      </ul></td></tr>
+
+    <tr id="x-h"><td class="k"><b>h.</b> Claims about the system</td>
+      <td class="k"><span class="e s">Pass</span></td>
+      <td>
+        <p>Checked 22 technical claims in <code>architecture.html</code> and the new ADRs against the code. All hold:</p>
+        <ul>
+          <li>Action sets of 9, 5 and 19 and 42 actions in total: <code>server/server.mjs</code> lines 166 to 168; <code>ACTIONS</code> in <code>src/lib/actions.js</code>, counted by importing it (42).</li>
+          <li>Personal link: 24 random bytes, 32 base64url characters: <code>newSessionToken</code>, <code>src/lib/util.js</code>.</li>
+          <li>Role cookie <code>dfauth</code>, 32-byte token, HttpOnly, SameSite=Strict, 12 hours: <code>LOGIN_TTL</code> and the <code>/api/login</code> handler.</li>
+          <li>Limits: login 10 a minute, kiosk PIN 8, actions 240, joinQueue 15, body 1,000,000 bytes, 503 above 300 streams, <code>retry: 2000</code>, keep-alive comment every 15 seconds (ADR 0011): <code>limited()</code> calls, <code>readBody</code>, the <code>/api/events</code> handler and the keep-alive timer.</li>
+          <li>Rate-limit key is <code>req.socket.remoteAddress</code> (W6, ADR 0004): <code>handleApi</code>.</li>
+          <li>Payment mode forced to <code>'demo'</code> and <code>Object.hasOwn(ACTIONS, name)</code>: <code>handleApi</code>.</li>
+          <li>Table (qr) orders need no owner secret (W3, ADR 0004): <code>authorize()</code> checks the secret only for pre-orders.</li>
+          <li><code>demoShortcuts</code> defaults to true (W4): <code>src/lib/seed.js</code> and the <code>seatWalkIn</code> check in <code>authorize()</code>.</li>
+          <li>SSE stream keeps its connect-time role (W5, ADR 0004, ADR 0011): <code>const client = { res, role }</code>.</li>
+          <li>Admin secret: 24 random bytes, file mode 0600: <code>server/server.mjs</code> near line 52.</li>
+          <li>Ridge 0.6, <code>MIN_SAMPLES</code> 40, <code>MIN_PER_DISH</code> 3, 80/20 chronological split, clamp 0.5 to 3, retrain at 25 new samples: <code>src/lib/ml.js</code> and <code>housekeeping</code> in <code>src/lib/actions.js</code>.</li>
+          <li>Dining 45, 60, 75 minutes, peak 12 to 15 and 19 to 22 at 1.15; <code>maxEarlyMinutes</code> 10; <code>maxSkips</code> 2; <code>walkInMinutes</code> 3: <code>src/lib/seed.js</code> and <code>diningMinutes</code>.</li>
+          <li>Latest-slot search steps back in 30-second steps: <code>findLatestSlot</code>, <code>src/lib/engines.js</code>.</li>
+          <li>Confidence 0.95 minus 0.12 per group ahead minus 0.1; 0.7 and 0.4 cut-offs: <code>ruleBasedWaitModel</code>.</li>
+          <li><code>housekeeping()</code> every 5 seconds; persistence debounce 400 ms: <code>setInterval</code> and <code>persistSoon</code> in <code>server.mjs</code>.</li>
+          <li>SQL has 22 <code>create table</code> statements, header says 13: <code>db/DATABASE_SCHEMA.sql</code>.</li>
+          <li>Bundle sizes: <code>dist/assets/main-*.js</code> is 614,409 bytes and <code>QueueQr-*.js</code> is 312,053 bytes, matching the corrected "about 600 KB" and "about 310 KB" (first-pass mismatch closed).</li>
+          <li>ADR 0009 to 0012: dependencies and versions (React 19, react-router-dom 7, Vite 8, Tailwind 4, Recharts 3, qrcode.react 4, lucide-react) in <code>package.json</code>; dev server port 5170 with the <code>/api</code> proxy in <code>vite.config.js</code>; the 503 "has not been built yet" reply in <code>server.mjs</code>; Recharts only in <code>Analytics.jsx</code>; <code>qrcode.react</code> in <code>QueueQr.jsx</code> and <code>Admin.jsx</code>; no <code>lazy(</code> or dynamic <code>import(</code> in <code>src</code>, so "no route-level code splitting" is right.</li>
+          <li>Test counts 116 and 94: both scripts were run again today and pass.</li>
+        </ul>
+      </td>
+      <td><ul>
+        <li>Not re-verified: the "4 ms per clone" and "476 KB" measurements, and W6 behind the tunnel (inferred in the document, not tested).</li>
+      </ul></td></tr>
+
+    </tbody>
+  </table>
+  </div>
+  <p>Side note on the branch rule: the staged edits under <code>src/</code>, <code>server/</code> and <code>scripts/launch.mjs</code> are comments plus two small moves (an import hoisted in <code>store.jsx</code>, and removal of <code>minutesFrom</code> from <code>util.js</code>, which nothing references). That is consistent with "no behaviour change", but a removal is not strictly documentation. The coordinator may prefer to restore it.</p>
+</section>
+
+<section id="owners">
+  <div class="sec-head"><span class="num">3</span><h2>What is still open</h2><span class="tag">Team input first, then the file owners</span></div>
+  <h3>The team must supply (no agent can close these)</h3>
+  <ol>
+    <li><b>Guideline 2.</b> Do the stakeholder research in <code>docs/research/primary-research-plan.md</code>, or an honestly reduced version of it. Name an owner and date for each activity and fix the proceed-or-stop thresholds before collecting data. Give the notes to B and the findings to C.</li>
+    <li><b>Guidelines 6 and 8.</b> Write the rationale in <code>docs/adr/0001</code> to <code>0012</code>, in the words of the person who decided, with the date. Confirm or change the 1 to 5 scores in the technology table and say who scored.</li>
+    <li><b>Guideline 8.</b> Name the AI tools used and which parts of the code they produced, in <code>README.md#ai-assisted-development</code>. Complete a decision-ownership table for <code>prd.html#s10-genai</code>: decision, who, date, what AI proposed, what the team chose.</li>
+    <li><b>Guideline 9 (non-blocking).</b> Replace the assumed break-even inputs and phase hours with the team's own numbers, name phase owners, and get written quotes for the chosen route.</li>
+    <li><b>Security.</b> Rotate <code>data/admin-secret.txt</code> locally (still identical to the committed copy) and decide on rewriting history. Confirm the S3 quotes on the RBI page itself.</li>
+  </ol>
+  <h3>File owners</h3>
+  <div class="tw">
+  <table>
+    <caption>Open items grouped by owner</caption>
+    <thead><tr><th class="k">Owner</th><th>File</th><th>Fix</th><th class="k">Closes</th></tr></thead>
+    <tbody>
+      <tr><td class="k">A</td><td><code>README.md</code> (AI-assisted development)</td><td>After the team names the tools, replace the TODO.</td><td class="k">G8, f</td></tr>
+      <tr><td class="k">A</td><td><code>docs/adr/0001</code> to <code>0012</code></td><td>Insert the team-written rationale. Do not draft it.</td><td class="k">G6, G8</td></tr>
+      <tr><td class="k">A</td><td><code>README.md</code> line 15</td><td>Add "(web fonts fall back to system fonts offline)" next to "runs offline".</td><td class="k">d note</td></tr>
+      <tr><td class="k">B</td><td><code>docs/research/primary-research-plan.md</code></td><td>Rename research items R1 to R16 to RQ1 to RQ16. After the team does the research, add <code>docs/research/interviews/</code> with dated notes.</td><td class="k">G2, a</td></tr>
+      <tr><td class="k">B</td><td><code>research/sources.md</code> S3</td><td>Update the entry once the quotes are confirmed on the RBI page itself.</td><td class="k">a</td></tr>
+      <tr><td class="k">B</td><td><code>findings.md</code> section 8 (optional)</td><td>Prices for SMS or OTP delivery and kiosk-class hardware.</td><td class="k">G6</td></tr>
+      <tr><td class="k">C</td><td><code>prd.html#s11-kpis</code>, <code>#s13-next</code></td><td>Use the renamed research item labels (RQ) so they do not clash with requirements R1 to R19.</td><td class="k">a</td></tr>
+      <tr><td class="k">C</td><td><code>prd.html#s2-stakeholders</code></td><td>After the research, replace Assumption cells with sourced findings; keep the label on anything still unvalidated.</td><td class="k">G2</td></tr>
+      <tr><td class="k">C</td><td><code>prd.html#s10-genai</code></td><td>Add the team-completed decision-ownership table.</td><td class="k">G8</td></tr>
+      <tr><td class="k">C</td><td><code>architecture.html#tech-selection</code></td><td>Once the ADRs are written, remove the "rationale to confirm" wording from the rows; update scores if the team changes them.</td><td class="k">G6</td></tr>
+      <tr><td class="k">Coordinator</td><td>git index</td><td><code>git add</code> <code>docs/prd.html</code>, <code>docs/architecture.html</code>, <code>docs/research/</code>, this page; decide the commit trailer question; decide whether to restore <code>minutesFrom</code>.</td><td class="k">c, f</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<footer>DineFlow guidelines compliance, 2026-12-11, post-fix-round pass. Product DineFlow, repository Menues. Statuses reflect the working tree of branch refactor/restructure-and-docs on this date. Back to the <a href="prd.html">product requirements</a>, the <a href="architecture.html">architecture</a>, the <a href="research/sources.md">sources</a> or the <a href="../README.md">README</a>.</footer>
+
+</main>
+</body>
+</html>

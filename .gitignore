@@ -4,3 +4,6 @@ dist
 .env.*
 !.env.example
 supabase/.temp
+
+# Local runtime data (JSON store, admin secret, logs). Created by the server on first run.
+data/
