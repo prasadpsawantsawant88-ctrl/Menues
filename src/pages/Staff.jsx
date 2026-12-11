@@ -21,6 +21,7 @@ function StaffInner() {
   const now = useNow(5000)
   const [msg, setMsg] = useState({ tone: '', text: '' })
   const [showAdd, setShowAdd] = useState(false)
+  const [showReservations, setShowReservations] = useState(false)
   const [qr, setQr] = useState(null)
   const [showSms, setShowSms] = useState(false)
   const [editing, setEditing] = useState(null)
@@ -51,6 +52,7 @@ function StaffInner() {
       title="Queue & tables"
       actions={
         <>
+          <button className="btn-ghost !py-2 text-xs" onClick={() => setShowReservations(true)}>Reservations</button>
           <button className="btn-ghost !py-2 text-xs" onClick={() => setShowSms(true)}><MessageSquare size={14} /> Activity log</button>
           <button className="btn-primary !py-2 text-xs" onClick={() => setShowAdd(true)}><UserPlus size={14} /> Add customer</button>
         </>
@@ -177,6 +179,7 @@ function StaffInner() {
         </div>
       </div>
 
+      {showReservations && <Reservations onClose={() => setShowReservations(false)} onQr={(entry) => { setShowReservations(false); setQr({ id: entry.id, secret: entry.sessionToken, expiresAt: entry.sessionExpiresAt }) }} />}
       {showAdd && <AddCustomer onClose={() => setShowAdd(false)} onDone={(r) => { setShowAdd(false); if (r.entry?.sessionToken) setQr({ id: r.entry.id, secret: r.entry.sessionToken, expiresAt: r.entry.sessionExpiresAt }); setMsg({ tone: 'good', text: r.seatedImmediately ? `${r.entry.id} was seated straight away at ${r.table.id}` : `Added ${r.entry.id} to the queue` }) }} />}
       {editing && <EditEntry entry={editing} onClose={() => setEditing(null)} run={run} />}
       {tablePick && (
@@ -273,4 +276,44 @@ function SmsLog({ onClose }) {
       </div>
     </Modal>
   )
+}
+
+function Reservations({ onClose, onQr }) {
+  const { state, act } = useStore()
+  const [form, setForm] = useState({ name: '', phone: '', partySize: 2, tableId: '', startsAt: '', durationMinutes: 90 })
+  const [message, setMessage] = useState('')
+  const [busy, setBusy] = useState(false)
+  const change = (key, value) => setForm(f => ({ ...f, [key]: value }))
+  const run = async (name, args) => {
+    setBusy(true)
+    try {
+      const r = await act(name, args)
+      setMessage(r.ok ? 'Reservation updated' : r.error)
+      if (r.ok && name === 'checkInReservation') onQr(r.entry)
+    } catch (e) { setMessage(e.message) } finally { setBusy(false) }
+  }
+  const bookings = [...(state.reservations || [])].sort((a,b) => a.startsAt-b.startsAt)
+  return <Modal title="Reservations" onClose={onClose} wide>
+    <form className="grid grid-cols-2 gap-3" onSubmit={e => { e.preventDefault(); run('createReservation', { ...form, startsAt: new Date(form.startsAt).getTime() }) }}>
+      <Field label="Guest name"><input className="input" required value={form.name} onChange={e => change('name',e.target.value)} /></Field>
+      <Field label="Mobile"><input className="input" required type="tel" value={form.phone} onChange={e => change('phone',e.target.value)} /></Field>
+      <Field label="Party size"><input className="input" type="number" min="1" required value={form.partySize} onChange={e => change('partySize',e.target.value)} /></Field>
+      <Field label="Table"><select className="input" required value={form.tableId} onChange={e => change('tableId',e.target.value)}><option value="">Select table</option>{state.tables.filter(t => t.capacity >= Number(form.partySize)).map(t => <option key={t.id} value={t.id}>{t.id} · {t.capacity} seats</option>)}</select></Field>
+      <Field label="Booking time (local)"><input className="input" type="datetime-local" required value={form.startsAt} onChange={e => change('startsAt',e.target.value)} /></Field>
+      <Field label="Duration (minutes)"><input className="input" type="number" min="30" max="240" required value={form.durationMinutes} onChange={e => change('durationMinutes',e.target.value)} /></Field>
+      <button className="btn-primary col-span-2" disabled={busy}>Create reservation</button>
+    </form>
+    {message && <div className="my-3"><Notice>{message}</Notice></div>}
+    <div className="mt-4 space-y-2">
+      {bookings.length === 0 && <Empty>No reservations yet.</Empty>}
+      {bookings.map(r => <div key={r.id} className="card p-3">
+        <div className="font-bold">{r.id} · {r.name || 'Guest'} · {r.tableId}</div>
+        <div className="text-sm text-slate-600">{new Date(r.startsAt).toLocaleString()} · {r.partySize} guests · {r.status}</div>
+        {r.status === 'confirmed' && <div className="mt-2 flex gap-2">
+          <button className="btn-primary" disabled={busy} onClick={() => run('checkInReservation',{ reservationId:r.id })}>Check in</button>
+          <button className="btn-ghost" disabled={busy} onClick={() => { if (confirm('Cancel this reservation?')) run('cancelReservation',{ reservationId:r.id }) }}>Cancel</button>
+        </div>}
+      </div>)}
+    </div>
+  </Modal>
 }
