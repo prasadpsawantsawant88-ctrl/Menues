@@ -245,10 +245,11 @@ const { order: invOrder } = act('createOrder', { type: 'qr', tableId: 'T02', ite
 check('stock is not used before payment', maida.stock === before)
 act('payOrder', { orderId: invOrder.id, outcome: 'success', idempotencyKey: 'inv-1' }, tt)
 check('paying uses up the recipe ingredients', Math.abs(before - maida.stock - 0.09 * 4) < 1e-6, `${before} → ${maida.stock}`)
-check('stock movement logged', state.stockLog.some((l) => l.orderId === invOrder.id && l.reason === 'sale'))
+check('stock reservation logged', state.stockLog.some((l) => l.orderId === invOrder.id && l.reason === 'reservation' && l.change < 0))
 const task = state.tasks.find((x) => x.orderId === invOrder.id)
 act('cancelOrderItem', { orderItemId: task.orderItemId }, tt + MIN)
 check('cancelling before cooking puts ingredients back', Math.abs(maida.stock - before) < 1e-6)
+check('stock release logged', state.stockLog.some(l => l.orderId === invOrder.id && l.reason === 'reservation_release' && l.change > 0))
 
 const fish = dish('Fish Amritsari')
 const fishIng = ingredientById(state, fish.recipe.find((r) => r.qty === 0.18).ingredientId)
