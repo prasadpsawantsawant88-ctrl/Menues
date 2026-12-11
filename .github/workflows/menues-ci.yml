@@ -1,0 +1,25 @@
+name: Menues CI
+on:
+  push:
+    branches: [main, v2-transaction-integrity]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install dependencies
+        run: npm ci
+      - name: Engine and API regression tests
+        run: npm test
+      - name: Production build
+        if: success() || failure()
+        run: npm run build
