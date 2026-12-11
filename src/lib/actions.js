@@ -406,7 +406,7 @@ export function endSession(state, { tableId }, now) {
   if (table.status !== 'occupied') throw new Error('Table is not occupied')
   const session = state.sessions.find((s) => s.id === table.sessionId)
   if (session) {
-    const unresolved = state.orders.some((o) => o.sessionId === session.id && !['served', 'cancelled'].includes(o.status))
+    const unresolved = state.orders.some((o) => o.sessionId === session.id && (!['served', 'cancelled'].includes(o.status) || (o.status !== 'cancelled' && o.paymentStatus !== 'paid')))
     if (unresolved) throw new Error('Resolve outstanding orders before closing this dining session')
     session.status = 'ended'
     session.endedAt = now
@@ -1127,7 +1127,7 @@ export function diningBill(state, { tableId }) {
   if (!session) throw new Error('No active dining session')
   const orders = state.orders.filter(o => o.sessionId === session.id)
   const lines = orders.map(o => ({ orderId:o.id, orderNo:o.orderNo, total:o.total, refunded:o.refundedAmount || 0, paymentStatus:o.paymentStatus, status:o.status }))
-  const paid = lines.filter(o => ['paid','refunded','partially_refunded'].includes(o.paymentStatus)).reduce((n,o) => n + Math.max(0,o.total-o.refunded),0)
+  const paid = lines.filter(o => ['paid','refunded','partially_refunded','refund_initiated'].includes(o.paymentStatus)).reduce((n,o) => n + Math.max(0,o.total-o.refunded),0)
   const pending = lines.filter(o => o.paymentStatus === 'pending' && o.status !== 'cancelled').reduce((n,o) => n+o.total,0)
   return { bill:{ sessionId:session.id, tableId, lines, paid, pending, total:paid+pending } }
 }
