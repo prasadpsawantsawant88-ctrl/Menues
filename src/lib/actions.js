@@ -89,16 +89,38 @@ export function syncOrderStatus(state, orderId, now) {
 }
 
 function refundItem(state, order, amountExcludingTax) {
-  const amount = Math.round(amountExcludingTax * (1 + state.settings.gstPercent / 100))
+  const previousBase = order.refundedBase || 0
+  const nextBase = Math.min(order.subtotal, previousBase + amountExcludingTax)
+  const target = order.subtotal > 0 ? Math.round(order.total * nextBase / order.subtotal) : 0
+  const amount = Math.max(0, Math.min(order.total - (order.refundedAmount || 0), target - (order.refundedAmount || 0)))
+  order.refundedBase = nextBase
   const payment = state.payments.find((p) => p.orderId === order.id && p.status === 'paid')
   if (payment) payment.refundedAmount = (payment.refundedAmount || 0) + amount
   order.refundedAmount = (order.refundedAmount || 0) + amount
+  const customer = state.customers.find((c) => c.id === order.customerId)
+  if (customer && amount > 0) {
+    account(customer)
+    customer.totalSpend = Math.max(0, customer.totalSpend - amount)
+    const reversal = Math.floor((order.pointsEarned || 0) * nextBase / (order.subtotal || 1)) - (order.pointsReversed || 0)
+    if (reversal > 0) {
+      addPoints(state, customer, -reversal, 'refund_reversal', Date.now(), { orderId: order.id })
+      order.pointsReversed = (order.pointsReversed || 0) + reversal
+    }
+  }
   return amount
 }
 
 function cancelOrderCompletely(state, order, reason, now) {
+  if (order.paymentStatus === 'paid') {
+    const unstarted = state.orderItems.filter((i) => i.orderId === order.id && !i.refunded && state.tasks.some((t) => t.orderItemId === i.id && ['scheduled', 'received'].includes(t.status)))
+    for (const item of unstarted) {
+      const menu = state.menu.find((m) => m.id === item.menuItemId)
+      if (menu && menu.stock != null) menu.stock += item.qty
+    }
+    applyOrderItems(state, unstarted, +1, now, order.id, 'cancelled')
+  }
   state.tasks.forEach((t) => {
-    if (t.orderId === order.id && ['scheduled', 'received', 'preparing'].includes(t.status)) t.status = 'cancelled'
+    if (t.orderId === order.id && ['scheduled', 'received', 'preparing', 'ready'].includes(t.status)) t.status = 'cancelled'
   })
   state.orderItems.forEach((i) => {
     if (i.orderId === order.id && i.status !== 'served') i.status = 'cancelled'
@@ -441,7 +463,14 @@ export function createOrder(state, { type, entryId, tableId, items, clientReques
     if (!Number.isInteger(qty) || qty < 1 || qty > 20) throw new Error(`Invalid quantity for ${menu.name}`)
     if (!isOrderable(menu) || (menu.stock != null && menu.stock < qty)) throw new Error(`${menu.name} is not available right now`)
     if (menu.portionsLeft != null && menu.portionsLeft < qty) throw new Error(`Only ${menu.portionsLeft} ${menu.name} left today`)
-    const options = (line.options || []).map((o) => ({ group: o.group, label: o.label, price: Number(o.price) || 0 }))
+    const seenGroups = new Set()
+    const options = (line.options || []).map((o) => {
+      const group = (menu.options || []).find((g) => g.name === o.group)
+      const choice = group?.choices.find((c) => c.label === o.label)
+      if (!choice || seenGroups.has(o.group)) throw new Error('Invalid or duplicate customisation')
+      seenGroups.add(o.group)
+      return { group: group.name, label: choice.label, price: choice.price || 0 }
+    })
     return {
       menu,
       qty,
