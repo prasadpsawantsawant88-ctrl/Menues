@@ -441,7 +441,11 @@ async function handleApi(req, res, pathname) {
     }
     try {
       if (name === 'myLoyalty') return sendJson(res, 200, { ok: true, rev: state.meta.rev, ...ACTIONS[name](state, safeArgs, Date.now()) }) // read-only: no new revision
-      const result = await commit((draft, now) => ACTIONS[name](draft, safeArgs, now))
+      const result = await commit((draft, now) => {
+        const deniedNow = authorize(roleOf(req), name, args)
+        if (deniedNow) throw new Error(deniedNow.error)
+        return ACTIONS[name](draft, safeArgs, now)
+      })
       if (name === 'payOrder' && safeArgs.outcome === 'fail') sendAlert('payment_failed', { order: result.order?.orderNo || safeArgs.orderId, amount: result.order?.total })
       return sendJson(res, 200, { ok: true, rev: state.meta.rev, ...scrubResult(role, name, result) })
     } catch (e) {
