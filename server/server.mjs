@@ -171,6 +171,7 @@ function view(role) {
     settings,
     customers: [],
     payments: [],
+    reservations: [],
     queue: base.queue.map(({ phone, name, customerId, sessionToken, ...rest }) => rest),
     orders: base.orders.map(({ clientRequestId, customerId, ...rest }) => rest),
   }
