@@ -450,7 +450,7 @@ export function orderTotals(settings, lines, discount = 0) {
 
 export function createOrder(state, { type, entryId, tableId, items, clientRequestId, note, rewardId }, now) {
   if (clientRequestId) {
-    const dup = state.orders.find((o) => o.clientRequestId === clientRequestId)
+    const dup = state.orders.find((o) => o.clientRequestId === clientRequestId && o.type === type && (type === 'preorder' ? o.queueEntryId === entryId : o.tableId === tableId && state.tables.some(t => t.id === tableId && t.sessionId === o.sessionId)))
     if (dup) return { order: dup, duplicate: true } // double tap / retry → same order
   }
   if (!Array.isArray(items) || !items.length) throw new Error('Your cart is empty')
@@ -492,6 +492,10 @@ export function createOrder(state, { type, entryId, tableId, items, clientReques
     }
   })
   assertInStock(state, lines) // the whole cart together, shared ingredients included
+  for (const { menu } of lines) {
+    const quantity = lines.filter(l => l.menu.id === menu.id).reduce((n,l) => n + l.qty, 0)
+    if (menu.stock != null && quantity > menu.stock) throw new Error(`${menu.name} is not available in that quantity`)
+  }
 
   // Loyalty reward chosen at checkout: the points are only taken when the payment succeeds.
   const customerId = entry?.customerId || session?.customerId || null
@@ -587,12 +591,17 @@ export function payOrder(state, { orderId, mode = 'demo', outcome = 'success', i
     }
   }
   assertInStock(state, items.map((i) => ({ menu: state.menu.find((m) => m.id === i.menuItemId), qty: i.qty })))
+  for (const item of items) {
+    const menu = state.menu.find(m => m.id === item.menuItemId)
+    const quantity = items.filter(i => i.menuItemId === item.menuItemId).reduce((n,i) => n + i.qty, 0)
+    if (menu.stock != null && quantity > menu.stock) throw new Error(`${menu.name} is not available in that quantity`)
+  }
   const rewardCustomer = order.rewardPoints ? state.customers.find((c) => c.id === order.customerId) : null
   if (order.rewardPoints && (!rewardCustomer || account(rewardCustomer).points < order.rewardPoints)) throw new Error('Your points balance changed. Please remove the reward and try again.')
   let entry = null
   if (order.type === 'preorder') {
     entry = findEntry(state, order.queueEntryId)
-    if (!['waiting', 'called', 'seated'].includes(entry.status)) throw new Error('Your queue entry is no longer active')
+    if (!['waiting', 'called', 'seated'].includes(entry.status) || (entry.status === 'seated' && !state.sessions.some(s => s.id === entry.sessionId && s.status === 'active'))) throw new Error('Your queue entry is no longer active')
   } else {
     const table = findTable(state, order.tableId)
     if (!table.sessionId || table.sessionId !== order.sessionId) throw new Error('Your table session has ended')
@@ -665,6 +674,7 @@ export function cancelOrderItem(state, { orderItemId }, now) {
   if (!item) throw new Error('Item not found')
   const order = findOrder(state, item.orderId)
   const task = state.tasks.find((t) => t.orderItemId === item.id)
+  if (item.status === 'cancelled') return { order }
   if (order.paymentStatus === 'paid' && task && !['scheduled', 'received'].includes(task.status)) {
     throw new Error('The kitchen has already started this dish')
   }
