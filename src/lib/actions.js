@@ -1132,7 +1132,19 @@ export function diningBill(state, { tableId }) {
   return { bill:{ sessionId:session.id, tableId, lines, paid, pending, total:paid+pending } }
 }
 
+export function submitFeedback(state,{tableId,rating,comment},now) {
+  const table = findTable(state,tableId)
+  const session = state.sessions.find(s=>s.id===table.sessionId && s.status==='active')
+  if (!session) throw new Error('No active dining session')
+  if (!Number.isInteger(rating) || rating<1 || rating>5) throw new Error('Rating must be 1–5')
+  const feedback = state.feedback ||= []
+  if (feedback.some(f=>f.sessionId===session.id)) throw new Error('Feedback already submitted')
+  const record={id:nextId(state,'feedback','FB',5),sessionId:session.id,rating,comment:cleanText(comment||'',500),createdAt:now,status:rating<=2?'review':'closed'}
+  feedback.push(record)
+  return {feedback:record}
+}
 export const ACTIONS = {
+  submitFeedback,
   diningBill,
   requestService,
   resolveService,
