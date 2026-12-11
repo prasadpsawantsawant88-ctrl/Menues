@@ -1121,7 +1121,19 @@ export function resolveService(state, { requestId }, now) {
   return { request }
 }
 
+export function diningBill(state, { tableId }) {
+  const table = findTable(state, tableId)
+  const session = state.sessions.find(s => s.id === table.sessionId && s.status === 'active')
+  if (!session) throw new Error('No active dining session')
+  const orders = state.orders.filter(o => o.sessionId === session.id)
+  const lines = orders.map(o => ({ orderId:o.id, orderNo:o.orderNo, total:o.total, refunded:o.refundedAmount || 0, paymentStatus:o.paymentStatus, status:o.status }))
+  const paid = lines.filter(o => ['paid','refunded','partially_refunded'].includes(o.paymentStatus)).reduce((n,o) => n + Math.max(0,o.total-o.refunded),0)
+  const pending = lines.filter(o => o.paymentStatus === 'pending' && o.status !== 'cancelled').reduce((n,o) => n+o.total,0)
+  return { bill:{ sessionId:session.id, tableId, lines, paid, pending, total:paid+pending } }
+}
+
 export const ACTIONS = {
+  diningBill,
   requestService,
   resolveService,
   saveWaiter,
