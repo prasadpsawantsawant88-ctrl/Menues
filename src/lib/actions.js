@@ -410,6 +410,7 @@ export function endSession(state, { tableId }, now) {
     if (unresolved) throw new Error('Resolve outstanding orders before closing this dining session')
     session.status = 'ended'
     session.endedAt = now
+    for (const request of state.serviceRequests || []) if (request.sessionId === session.id && request.status === 'open') { request.status = 'closed'; request.resolvedAt = now }
     const booking = (state.reservations || []).find(r => r.sessionId === session.id && r.status === 'arrived')
     if (booking) { booking.status = 'completed'; booking.completedAt = now }
     const entry = state.queue.find((q) => q.id === session.queueEntryId)
@@ -1072,6 +1073,9 @@ export function assignWaiter(state, { tableId, waiterName }, now) {
   if (!session) throw new Error('Seat guests before assigning a waiter')
   const name = cleanText(waiterName, 40)
   if (!name) throw new Error('Enter a waiter name')
+  const waiter = (state.waiters || []).find(w => w.name === name)
+  if (waiter && !waiter.available) throw new Error('Waiter is off duty')
+  session.waiterId = waiter?.id || null
   session.waiterName = name
   session.waiterAssignedAt = now
   return { session }
@@ -1091,13 +1095,35 @@ export function saveWaiter(state, { waiterId, name, available = true }, now) {
 }
 export function autoAssignWaiter(state, { tableId }, now) {
   const roster = (state.waiters || []).filter(w => w.available)
-  const load = w => state.sessions.filter(s => s.status === 'active' && s.waiterName === w.name).reduce((n,s) => n + s.partySize, 0)
+  const load = w => state.sessions.filter(s => s.status === 'active' && (s.waiterId === w.id || (!s.waiterId && s.waiterName === w.name))).reduce((n,s) => n + s.partySize, 0)
   roster.sort((a,b) => load(a)-load(b) || a.id.localeCompare(b.id))
   if (!roster.length) throw new Error('No available waiters')
   return assignWaiter(state, { tableId, waiterName: roster[0].name }, now)
 }
 
+export function requestService(state, { tableId, kind }, now) {
+  const table = findTable(state, tableId)
+  const session = state.sessions.find(s => s.id === table.sessionId && s.status === 'active')
+  if (!session) throw new Error('No active dining session')
+  if (!['water','assistance','bill'].includes(kind)) throw new Error('Invalid service request')
+  const requests = state.serviceRequests ||= []
+  const existing = requests.find(r => r.sessionId === session.id && r.kind === kind && r.status === 'open')
+  if (existing) return { request: existing }
+  const request = { id: nextId(state,'serviceRequest','SR',5), sessionId:session.id, tableId:table.id, kind, status:'open', createdAt:now }
+  requests.push(request)
+  return { request }
+}
+export function resolveService(state, { requestId }, now) {
+  const request = (state.serviceRequests || []).find(r => r.id === requestId)
+  if (!request || request.status !== 'open') throw new Error('No open service request')
+  request.status = 'resolved'
+  request.resolvedAt = now
+  return { request }
+}
+
 export const ACTIONS = {
+  requestService,
+  resolveService,
   saveWaiter,
   autoAssignWaiter,
   assignWaiter,
