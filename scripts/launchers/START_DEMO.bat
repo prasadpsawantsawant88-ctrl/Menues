@@ -1,7 +1,7 @@
 @echo off
 setlocal
-cd /d "%~dp0"
-title DineFlow - reset demo data
+cd /d "%~dp0..\.."
+title DineFlow - start
 where node >nul 2>nul
 if errorlevel 1 (
   echo.
@@ -12,12 +12,14 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-node scripts\reset.mjs
+node scripts\launch.mjs
 if errorlevel 1 (
   echo.
   echo Something went wrong. Read the message above, or see README.md - Troubleshooting.
   pause
   exit /b 1
 )
+echo.
+echo You can close this window. DineFlow keeps running in the background.
 pause
 endlocal

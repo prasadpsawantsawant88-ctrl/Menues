@@ -13,10 +13,11 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { ACTIONS, housekeeping } from './actions.js'
 import { createSeedState, DEMO_ACCOUNTS } from './seed.js'
 import { setPrepModel } from './engines.js'
+import { syncEnabled, pullRemote, pushRemote, subscribeRemote } from './sync.js'
 
 // Wait-time estimates in the browser use the same learned prep-time model the server trained.
+// (Despite the name this is not a React hook: it only updates the module-level model in engines.js.)
 const useModel = (st) => setPrepModel(st && st.settings.useAiTimings !== false ? st.ml || null : null)
-import { syncEnabled, pullRemote, pushRemote, subscribeRemote } from './sync.js'
 
 const KEY = 'dineflow-state-v1'
 const SESSION_KEY = 'dineflow-session'

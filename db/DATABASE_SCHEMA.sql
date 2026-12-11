@@ -8,7 +8,7 @@
 --     `demo_state` (section 1) is only the optional mirror for static hosting.
 --   • Sections 2–6 are the production-shaped relational design (13 tables, keys, indexes,
 --     constraints, RLS, seed). The React app does not read these tables yet; the
---     migration path is described in PROJECT_ARCHITECTURE.md.
+--     migration path is described in docs/architecture-overview.md and docs/adr/0001-json-file-store-instead-of-database.md.
 --
 -- Time: every timestamp is timestamptz (stored in UTC). The UI formats in the browser's
 -- timezone (Asia/Kolkata for the demo restaurant).
