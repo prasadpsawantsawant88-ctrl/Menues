@@ -368,6 +368,8 @@ export function endSession(state, { tableId }, now) {
   if (session) {
     session.status = 'ended'
     session.endedAt = now
+    const entry = state.queue.find((q) => q.id === session.queueEntryId)
+    if (entry) { entry.status = 'completed'; entry.endedAt = now; entry.sessionExpiresAt = now; entry.sessionToken = null }
   }
   table.status = 'cleaning'
   table.sessionId = null
@@ -502,10 +504,11 @@ export function createOrder(state, { type, entryId, tableId, items, clientReques
 
 export function payOrder(state, { orderId, mode = 'demo', outcome = 'success', idempotencyKey, providerPaymentId }, now) {
   const order = findOrder(state, orderId)
+  if (order.status === 'cancelled' || ['refund_initiated', 'refunded'].includes(order.paymentStatus)) throw new Error('This order is closed')
 
   // Duplicate callbacks / double clicks must never charge or create tasks twice.
   if (idempotencyKey) {
-    const dup = state.payments.find((p) => p.idempotencyKey === idempotencyKey)
+    const dup = state.payments.find((p) => p.orderId === order.id && p.idempotencyKey === idempotencyKey)
     if (dup) return { payment: dup, order, duplicate: true }
   }
   if (order.paymentStatus === 'paid') {
@@ -535,6 +538,7 @@ export function payOrder(state, { orderId, mode = 'demo', outcome = 'success', i
 
   // Re-check everything at payment time: a dish may have sold out in the meantime.
   const items = state.orderItems.filter((i) => i.orderId === order.id)
+  if (items.some((i) => i.status === 'cancelled')) throw new Error('Recreate the order after removing cancelled items')
   for (const item of items) {
     const menu = state.menu.find((m) => m.id === item.menuItemId)
     if (!menu || !isOrderable(menu) || (menu.stock != null && menu.stock < item.qty)) {
@@ -550,7 +554,7 @@ export function payOrder(state, { orderId, mode = 'demo', outcome = 'success', i
     if (!['waiting', 'called', 'seated'].includes(entry.status)) throw new Error('Your queue entry is no longer active')
   } else {
     const table = findTable(state, order.tableId)
-    if (!table.sessionId) throw new Error('Your table session has ended')
+    if (!table.sessionId || table.sessionId !== order.sessionId) throw new Error('Your table session has ended')
   }
 
   state.payments.push(payment)
@@ -674,6 +678,7 @@ export function setTaskStatus(state, { taskId, status }, now) {
     }
   }
   if (status === 'served') {
+    if (!state.sessions.some((s) => s.id === order.sessionId && s.status === 'active')) throw new Error('Seat the customer before serving')
     task.servedAt = now
     if (item) item.servedAt = now
     if (!order.firstServedAt) order.firstServedAt = now
