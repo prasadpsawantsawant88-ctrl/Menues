@@ -155,7 +155,7 @@ function cancelOrderCompletely(state, order, reason, now) {
 
 // ───────────────────────── queue ─────────────────────────
 
-export function joinQueue(state, { phone, partySize, name, preference, source = 'self' }, now) {
+export function joinQueue(state, { phone, partySize, name, preference, source = 'self', reservationId }, now) {
   if (!isValidPhone(phone)) throw new Error('Enter a valid 10-digit Indian mobile number')
   const party = Number(partySize)
   if (!Number.isInteger(party) || party < 1) throw new Error('Party size must be a whole number of at least 1')
@@ -204,7 +204,7 @@ export function joinQueue(state, { phone, partySize, name, preference, source = 
   const free = state.tables
     .filter((t) => t.status === 'available' && t.capacity >= party && !reservationConflict(state, t.id, party, now))
     .sort((a, b) => a.capacity - b.capacity)
-  for (const table of free) {
+  for (const table of reservationId ? [] : free) {
     const suggestion = suggestEntryForTable(state, table)
     if (suggestion && suggestion.entry.id === entry.id) {
       allocateTable(state, { entryId: entry.id, tableId: table.id }, now)
@@ -410,6 +410,8 @@ export function endSession(state, { tableId }, now) {
     if (unresolved) throw new Error('Resolve outstanding orders before closing this dining session')
     session.status = 'ended'
     session.endedAt = now
+    const booking = (state.reservations || []).find(r => r.sessionId === session.id && r.status === 'arrived')
+    if (booking) { booking.status = 'completed'; booking.completedAt = now }
     const entry = state.queue.find((q) => q.id === session.queueEntryId)
     if (entry) { entry.status = 'completed'; entry.endedAt = now; entry.sessionExpiresAt = now; entry.sessionToken = null }
   }
@@ -1047,7 +1049,25 @@ export function cancelReservation(state, { reservationId }, now) {
   return { reservation }
 }
 
+export function checkInReservation(state, { reservationId }, now) {
+  const r = (state.reservations || []).find(x => x.id === reservationId)
+  if (!r || r.status !== 'confirmed') throw new Error('Reservation is not confirmed')
+  if (now < r.startsAt - 15 * MIN || now > r.startsAt + 15 * MIN) throw new Error('Check in within 15 minutes of reservation time')
+  const table = findTable(state, r.tableId)
+  if (table.status !== 'available') throw new Error('Reserved table is not yet available')
+  // Suppress automatic allocation while registering this guest; explicitly allocate the booked table.
+  const joined = joinQueue(state, { phone: r.phone, name: r.name, partySize: r.partySize, source: 'reservation', reservationId: r.id }, now)
+  joined.entry.reservationId = r.id
+  allocateTable(state, { entryId: joined.entry.id, tableId: r.tableId }, now)
+  const seated = seatEntry(state, { entryId: joined.entry.id }, now)
+  r.status = 'arrived'
+  r.arrivedAt = now
+  r.sessionId = seated.session.id
+  return { reservation: r, entry: joined.entry, ...seated }
+}
+
 export const ACTIONS = {
+  checkInReservation,
   createReservation,
   cancelReservation,
   joinQueue,
