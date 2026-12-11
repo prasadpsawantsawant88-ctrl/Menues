@@ -30,6 +30,17 @@ export default function PaymentModal({ orderId, onClose, onPaid }) {
     setTimeout(() => onPaid(order.id), 1400) // show the success message, then go to the next page
   }
 
+  // Demo only (Admin → "demo shortcuts"): record a declined test payment, so the class can watch the
+  // payment-failed alert reach the team. Its own key each time, so the real Pay button still works afterwards.
+  const simulateFailure = async () => {
+    if (busy) return
+    setBusy(true)
+    setError('')
+    const r = await act('payOrder', { orderId: order.id, mode: 'demo', outcome: 'fail', idempotencyKey: `fail-${order.id}-${Date.now()}` })
+    setBusy(false)
+    setError(r.ok ? 'Test payment declined (simulated). No money was taken. Press Pay to try again.' : r.error)
+  }
+
   if (done) {
     return (
       <Modal title="Payment" onClose={() => {}}>
@@ -59,6 +70,9 @@ export default function PaymentModal({ orderId, onClose, onPaid }) {
         <Notice tone="info">Demo payment: no real money moves and no card details are needed.</Notice>
         {error && <Notice tone="bad">{error}</Notice>}
         <button className="btn-primary w-full !py-3 text-base" disabled={busy} onClick={pay}>{busy ? 'Processing…' : `Pay ${fmtMoney(order.total)}`}</button>
+        {state.settings.demoShortcuts && (
+          <button type="button" className="w-full text-center text-sm text-slate-500 underline" disabled={busy} onClick={simulateFailure}>Simulate a failed payment (demo)</button>
+        )}
       </div>
     </Modal>
   )

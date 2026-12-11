@@ -6,12 +6,13 @@
 //  • Pushes every change to every open screen with Server-Sent Events (live updates, auto-reconnect).
 //  • Role checks (staff / kitchen / admin) with an HttpOnly cookie; customers prove ownership of
 //    their queue entry with the secret in their personal link.
-//  • Optional: Power Automate webhook alerts. Payments are a simulated "Pay" button (no payment provider).
+//  • Optional: alert webhooks for n8n / Power Automate, and a read-only daily KPI summary for them. Payments are a simulated "Pay" button (no payment provider).
 //
 // Start: node server/server.mjs      (or use the launcher for your OS in scripts/launchers/, e.g. START_DEMO.bat)
 
 import http from 'node:http'
 import { createCloudStore } from './cloud-state.mjs'
+import { createAlertSender } from './alerts.mjs'
 import fs from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
@@ -20,6 +21,7 @@ import { fileURLToPath } from 'node:url'
 import { ACTIONS, housekeeping } from '../src/lib/actions.js'
 import { setPrepModel } from '../src/lib/engines.js'
 import { createSeedState, DEMO_ACCOUNTS } from '../src/lib/seed.js'
+import { dailyKpis, isDateKey, DEFAULT_TIME_ZONE } from '../src/lib/kpis.js'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -54,7 +56,18 @@ if (PUBLIC_DEPLOYMENT) {
   const pins = ACCOUNTS.map(a => env[`${a.role.toUpperCase()}_PIN`])
   if (pins.some((pin,i) => !pin || pin.length < 8 || pin === DEMO_ACCOUNTS[i].pin) || new Set(pins).size !== pins.length) throw new Error('Public deployment requires distinct staff credentials of at least 8 characters')
 }
-const WEBHOOK = env.POWER_AUTOMATE_WEBHOOK_URL || ''
+// Alerts to an automation tool. ALERT_WEBHOOK_URL is the current name; POWER_AUTOMATE_WEBHOOK_URL still works.
+const WEBHOOK = env.ALERT_WEBHOOK_URL || env.POWER_AUTOMATE_WEBHOOK_URL || ''
+const ALERT_KEY = env.ALERT_WEBHOOK_KEY || '' // sent with every alert, so the receiver can reject forged ones
+const INTEGRATION_KEY = env.INTEGRATION_API_KEY || '' // automation tools send this to read the daily KPI summary; unset = endpoint off
+for (const [name, value] of [['ALERT_WEBHOOK_KEY', ALERT_KEY], ['INTEGRATION_API_KEY', INTEGRATION_KEY]]) {
+  if (value && value.length < 24) throw new Error(`${name} must be at least 24 characters`)
+}
+if (PUBLIC_DEPLOYMENT && WEBHOOK && !/^https:\/\//i.test(WEBHOOK)) throw new Error('Public deployment requires an HTTPS alert webhook URL')
+const TIME_ZONE = env.MENUES_TIME_ZONE || DEFAULT_TIME_ZONE // the restaurant's calendar day for the daily KPI summary
+try { new Intl.DateTimeFormat('en', { timeZone: TIME_ZONE }) } catch { throw new Error(`MENUES_TIME_ZONE is not a valid time zone: ${TIME_ZONE}`) }
+// Paying one order in several goes (split / partial payments) is unfinished: off unless explicitly enabled.
+const SPLIT_PAYMENTS = env.MENUES_SPLIT_PAYMENTS === 'true'
 
 // Local-only secret for reset/stop scripts. Never sent to a browser.
 if (!fs.existsSync(SECRET_FILE)) fs.writeFileSync(SECRET_FILE, crypto.randomBytes(24).toString('hex'), { mode: 0o600 })
@@ -312,17 +325,13 @@ setInterval(() => {
   }
 }, 15000).unref()
 
-// ───────────────────────── optional Power Automate alerts ─────────────────────────
+// ───────────────────────── optional alerts (n8n, Power Automate) ─────────────────────────
 
 const alertMemory = { queueHigh: false, delayed: new Set(), tables: null, noShows: new Set() }
+const alerts = createAlertSender({ url: WEBHOOK, key: ALERT_KEY })
+// Payloads carry ids such as T04, Q024 or an order number: never phone numbers, names, personal links or PINs.
 function sendAlert(event, data) {
-  if (!WEBHOOK) return
-  fetch(WEBHOOK, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ event, restaurant: state.settings.restaurantName, at: new Date().toISOString(), ...data }),
-    signal: AbortSignal.timeout(5000),
-  }).catch(() => { /* optional integration: never affects the app */ })
+  alerts.send(event, { restaurant: state.settings.restaurantName, at: new Date().toISOString(), ...data })
 }
 function checkAlerts(s) {
   const tableNow = Object.fromEntries(s.tables.map((t) => [t.id, t.status]))
@@ -336,7 +345,7 @@ function checkAlerts(s) {
   for (const t of s.tasks) {
     if (t.status === 'preparing' && now - t.startedAt > (t.durationMin + 3) * 60000 && !alertMemory.delayed.has(t.id)) {
       alertMemory.delayed.add(t.id)
-      sendAlert('kitchen_order_delayed', { dish: t.itemName, station: t.station, table: t.tableId, minutesLate: Math.round((now - t.startedAt) / 60000 - t.durationMin) })
+      sendAlert('kitchen_order_delayed', { trigger: 'overdue', dish: t.itemName, station: t.station, table: t.tableId, minutesLate: Math.round((now - t.startedAt) / 60000 - t.durationMin) })
     }
   }
   for (const t of s.tables) {
@@ -393,7 +402,8 @@ async function handleApi(req, res, pathname) {
       publicBaseUrl: resolvedBaseUrl(),
       tunnelUrl,
       lanUrls: lanUrls(),
-      powerAutomate: !!WEBHOOK,
+      powerAutomate: !!WEBHOOK, // kept for older screens
+      alerts: !!WEBHOOK,
     })
   }
 
@@ -413,6 +423,18 @@ async function handleApi(req, res, pathname) {
   }
 
   if (req.method === 'GET' && pathname === '/api/state') return sendJson(res, 200, JSON.parse(viewJson(role)))
+
+  // Read-only daily totals for automation tools (the n8n end-of-day summary). Needs INTEGRATION_API_KEY in the
+  // X-Menues-Key header; without that setting the endpoint does not exist. Never returns personal data.
+  if (req.method === 'GET' && pathname === '/api/integrations/daily-kpis') {
+    if (!INTEGRATION_KEY) return sendJson(res, 404, { ok: false, error: 'Not found' })
+    if (limited('kpis:' + ip, 30, 60000)) return sendJson(res, 429, { ok: false, error: 'Too many requests. Wait a minute.' })
+    const key = req.headers['x-menues-key']
+    if (typeof key !== 'string' || !safeEqual(key, INTEGRATION_KEY)) return sendJson(res, 401, { ok: false, error: 'Missing or wrong X-Menues-Key' })
+    const date = new URL(req.url, 'http://x').searchParams.get('date')
+    if (date && !isDateKey(date)) return sendJson(res, 400, { ok: false, error: 'date must look like 2026-12-11' })
+    return sendJson(res, 200, { ok: true, ...dailyKpis(state, { date: date || undefined, timeZone: TIME_ZONE }) })
+  }
 
   if (req.method === 'POST' && pathname === '/api/login') {
     if (limited('login:' + ip, 10, 60000)) return sendJson(res, 429, { ok: false, error: 'Too many attempts. Wait a minute.' })
@@ -448,6 +470,7 @@ async function handleApi(req, res, pathname) {
     const safeArgs = sanitize(role, name, { ...args })
     if (name === 'payOrder') {
       safeArgs.mode = 'demo' // simulated payment only
+      safeArgs.allowPartial = SPLIT_PAYMENTS // never taken from the caller
     }
     try {
       if (name === 'myLoyalty' || name === 'diningBill') return sendJson(res, 200, { ok: true, rev: state.meta.rev, ...ACTIONS[name](state, safeArgs, Date.now()) }) // read-only: no new revision
@@ -458,6 +481,7 @@ async function handleApi(req, res, pathname) {
         return ACTIONS[name](draft, safeArgs, now)
       })
       if (name === 'payOrder' && safeArgs.outcome === 'fail') sendAlert('payment_failed', { order: result.order?.orderNo || safeArgs.orderId, amount: result.order?.total })
+      if (name === 'delayTask' && result.task) sendAlert('kitchen_order_delayed', { trigger: 'kitchen_flag', dish: result.task.itemName, station: result.task.station, table: result.task.tableId || null, minutesLate: result.minutes, totalDelayMin: result.task.delayMin })
       return sendJson(res, 200, { ok: true, rev: state.meta.rev, ...scrubResult(role, name, result) })
     } catch (e) {
       return sendJson(res, 200, { ok: false, error: e.message || 'Something went wrong' })

@@ -1,11 +1,12 @@
 // Logic tests for the engines and actions (no browser needed): npm run test:engines
 import { createSeedState } from '../src/lib/seed.js'
 import { ACTIONS, housekeeping } from '../src/lib/actions.js'
-import { setPrepModel, predictWait, computeKitchenPlan, estimateDish, estimateOrder, suggestEntryForTable, simulateQueue } from '../src/lib/engines.js'
+import { setPrepModel, predictWait, computeKitchenPlan, estimateDish, estimateOrder, suggestEntryForTable, simulateQueue, cookingMinutes } from '../src/lib/engines.js'
 import { MIN } from '../src/lib/util.js'
 import { trainPrepModel, predictPrep } from '../src/lib/ml.js'
 import { portionsFor, ingredientById, isOrderable } from '../src/lib/inventory.js'
 import { tierOf } from '../src/lib/loyalty.js'
+import { dailyKpis, dayInZone, isDateKey } from '../src/lib/kpis.js'
 
 let passed = 0
 let failed = 0
@@ -376,6 +377,41 @@ check('empty dining bill reconciles', ACTIONS.diningBill(bookingState,{tableId:b
 ACTIONS.endSession(bookingState, { tableId: bookingTable.id }, booking.startsAt + 60 * MIN)
 check('departure closes outstanding service requests',billReq.status === 'closed')
 check('reservation completes with dining session', booking.status === 'completed')
+
+console.log('\nPart payments switch (MENUES_SPLIT_PAYMENTS)')
+const sp = createSeedState(NOW, '')
+const spAct = (name, args) => ACTIONS[name](sp, args, NOW)
+const spEntry = spAct('joinQueue', { phone: '9876505678', partySize: 2 }).entry
+const spOrder = spAct('createOrder', { type: 'preorder', entryId: spEntry.id, items: [{ menuItemId: sp.menu.find((m) => m.name === 'Butter Naan').id, qty: 2 }] }).order
+throws('part payment refused while the switch is off (default)', () => spAct('payOrder', { orderId: spOrder.id, amount: 1, idempotencyKey: 'sp-1' }), 'Part payments are switched off')
+check('a refused part payment records nothing', sp.payments.every((p) => p.orderId !== spOrder.id) && spOrder.paymentStatus === 'pending')
+const spFirst = spAct('payOrder', { orderId: spOrder.id, amount: 1, allowPartial: true, idempotencyKey: 'sp-2' })
+check('part payment accepted when switched on', spFirst.partial && spFirst.remaining === spOrder.total - 1 && spOrder.paymentStatus === 'pending')
+spAct('payOrder', { orderId: spOrder.id, idempotencyKey: 'sp-3' })
+check('paying the full remainder completes the order', spOrder.paymentStatus === 'paid' && spOrder.amountCollected === spOrder.total)
+
+console.log('\nKitchen timer')
+check('timer never shows negative minutes when the screen clock is behind', cookingMinutes({ startedAt: NOW }, NOW - 20 * 1000) === 0)
+check('timer counts whole minutes', cookingMinutes({ startedAt: NOW }, NOW + 7.9 * MIN) === 7 && cookingMinutes({}, NOW) === 0)
+
+console.log('\nDaily KPI summary (read by n8n)')
+const kp = createSeedState(NOW, '')
+const k0 = dailyKpis(kp, { now: NOW })
+check('KPI day is the restaurant day in India time', k0.date === '2026-11-05' && k0.timeZone === 'Asia/Kolkata' && k0.source === 'live-demo')
+check('the day boundary is midnight in India, not UTC', dayInZone(new Date('2026-11-05T23:50:00+05:30').getTime()) === '2026-11-05' && dayInZone(new Date('2026-11-06T00:10:00+05:30').getTime()) === '2026-11-06')
+check('only real dates are accepted', isDateKey('2026-12-11') && !isDateKey('2026-13-45') && !isDateKey('11-12-2026') && !isDateKey(undefined))
+const kpJson = JSON.stringify(k0)
+check('KPI summary has no phone numbers, names, personal links or customer ids', !kpJson.match(/9[0-9]{9}|sessionToken|customerId/) && kp.queue.filter((q) => q.name).every((q) => !kpJson.includes(q.name)))
+const kEntry = ACTIONS.joinQueue(kp, { phone: '9876509999', partySize: 2 }, NOW).entry
+const kOrder = ACTIONS.createOrder(kp, { type: 'preorder', entryId: kEntry.id, items: [{ menuItemId: kp.menu.find((m) => m.name === 'Butter Naan').id, qty: 3 }] }, NOW).order
+ACTIONS.payOrder(kp, { orderId: kOrder.id, idempotencyKey: 'kpi-1' }, NOW)
+const k1 = dailyKpis(kp, { now: NOW })
+check('a paid order adds to the paid count and revenue', k1.orders.paid === k0.orders.paid + 1 && k1.orders.grossRevenue === k0.orders.grossRevenue + kOrder.total && k1.queue.joined === k0.queue.joined + 1)
+check('net revenue = gross revenue − refunds', k1.orders.netRevenue === k1.orders.grossRevenue - k1.orders.refunds)
+check('top dishes: at most 5, biggest first', k1.orders.topDishes.length <= 5 && k1.orders.topDishes.every((d, i, a) => i === 0 || a[i - 1].qty >= d.qty))
+const histDay = dayInZone(kp.orders.find((o) => o.history && o.paidAt).paidAt)
+check('synthetic seed history is left out', histDay !== k1.date && dailyKpis(kp, { date: histDay, now: NOW }).orders.paid === 0)
+check('a day with no activity is all zeros', dailyKpis(kp, { date: '2026-11-20', now: NOW }).orders.paid === 0 && dailyKpis(kp, { date: '2026-11-20', now: NOW }).queue.waitingNow === null)
 
 console.log(`\n${passed} passed, ${failed} failed`)
 process.exit(failed ? 1 : 0)

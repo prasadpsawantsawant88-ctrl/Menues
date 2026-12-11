@@ -318,6 +318,7 @@ function SettingsInner() {
         <Field label="Pre-order buffer: ready before seating (min)" hint="0 = ready exactly at seating. Negative values are not allowed."><input className="input" type="number" value={s.readyOffsetMinutes} onChange={num('readyOffsetMinutes', 0, 15)} /></Field>
         <Field label="Max minutes a dish may be prepared early" hint="Stops food waiting too long."><input className="input" type="number" value={s.maxEarlyMinutes} onChange={num('maxEarlyMinutes', 0, 30)} /></Field>
         <Field label="GST (%)"><input className="input" type="number" value={s.gstPercent} onChange={num('gstPercent', 0, 28)} /></Field>
+        <Field label="Long-queue alert at (groups waiting)" hint="Sends the long-queue alert to the team (if alerts are set up)."><input className="input" type="number" value={s.queueAlertThreshold} onChange={num('queueAlertThreshold', 2, 50)} /></Field>
       </section>
 
       <section className="card space-y-3 p-5">
@@ -329,6 +330,7 @@ function SettingsInner() {
         </div>
         <Notice tone="info">DineFlow never sends SMS. Customers are notified inside their personal queue page, and staff see the same updates live.</Notice>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={s.autoNoShow} onChange={(e) => patch({ autoNoShow: e.target.checked })} /> Automatically release the table when a called group does not respond</label>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!s.demoShortcuts} onChange={(e) => patch({ demoShortcuts: e.target.checked })} /> Demo shortcuts: “seat a pretend party” on table pages and “simulate a failed payment” at checkout. Turn off for a real pilot.</label>
       </section>
     </div>
   )
