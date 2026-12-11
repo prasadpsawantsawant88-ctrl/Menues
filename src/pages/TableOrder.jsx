@@ -14,6 +14,7 @@ export default function TableOrder() {
   const { state, act } = useStore()
   const [party, setParty] = useState(2)
   const [error, setError] = useState('')
+  const [serviceMessage, setServiceMessage] = useState('')
   const table = state.tables.find((t) => t.id === tableId.toUpperCase())
 
   if (!table) {
@@ -62,6 +63,8 @@ export default function TableOrder() {
         </div>
       )}
       {error && <div className="px-4"><Notice tone="bad">{error}</Notice></div>}
+      <div className="p-4 flex flex-wrap gap-2">{[['water','Water'],['assistance','Call waiter'],['bill','Request bill']].map(([kind,label]) => <button key={kind} className="btn-ghost" onClick={async () => { const r = await act('requestService',{tableId:table.id,kind}); setError(r.ok ? '' : r.error); if(r.ok) setServiceMessage('Request sent to staff') }}>{label}</button>)}</div>
+      {serviceMessage && <div className="px-4"><Notice>{serviceMessage}</Notice></div>}
       <MenuBrowser mode="qr" table={table} onPaid={(id) => navigate(`/order/${id}`)} />
     </CustomerShell>
   )
