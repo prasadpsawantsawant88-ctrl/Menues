@@ -11,6 +11,7 @@
 // Start: node server/server.mjs      (or double-click START_DEMO.bat / ./START_DEMO.sh)
 
 import http from 'node:http'
+import { createCloudStore } from './cloud-state.mjs'
 import fs from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
@@ -66,7 +67,13 @@ function lanUrls() {
 
 // ───────────────────────── state + persistence ─────────────────────────
 
-let state = loadOrSeed()
+const cloudStore = createCloudStore(env)
+let state = cloudStore ? await cloudStore.load() : loadOrSeed()
+if (!state) {
+  state = createSeedState(Date.now(), '')
+  await cloudStore.save(state)
+}
+if (cloudStore && (!state.meta || !state.ingredients || !state.layout)) throw new Error('Invalid cloud restaurant snapshot')
 setPrepModel(state.settings.useAiTimings === false ? null : state.ml || null)
 function loadOrSeed() {
   try {
@@ -94,31 +101,43 @@ function persistNow() {
   }
 }
 
+let mutationTail = Promise.resolve()
+function serializeMutation(fn) {
+  const work = mutationTail.then(fn)
+  mutationTail = work.catch(() => {})
+  return work
+}
 function commit(fn) {
+  return serializeMutation(async () => {
   const draft = structuredClone(state)
   const now = Date.now()
   const result = fn(draft, now) // throws on invalid input → nothing changes
   housekeeping(draft, now)
   draft.meta.rev = (state.meta.rev || 0) + 1
+  if (cloudStore) await cloudStore.save(draft)
   state = draft
   afterChange()
   return result
+  })
 }
 
 function afterChange() {
-  persistSoon()
+  if (!cloudStore) persistSoon()
   broadcast()
   checkAlerts(state)
 }
 
 // Time moves on: expire no-shows, finish cleaning, start scheduled dishes, re-plan.
 setInterval(() => {
+  serializeMutation(async () => {
   const probe = structuredClone(state)
   if (housekeeping(probe, Date.now())) {
     probe.meta.rev = (state.meta.rev || 0) + 1
+    if (cloudStore) await cloudStore.save(probe)
     state = probe
     afterChange()
   } else checkAlerts(state)
+  }).catch(e => console.error('Housekeeping failed:', e.message))
 }, 5000)
 
 // ───────────────────────── who sees what ─────────────────────────
@@ -405,7 +424,7 @@ async function handleApi(req, res, pathname) {
     }
     try {
       if (name === 'myLoyalty') return sendJson(res, 200, { ok: true, rev: state.meta.rev, ...ACTIONS[name](state, safeArgs, Date.now()) }) // read-only: no new revision
-      const result = commit((draft, now) => ACTIONS[name](draft, safeArgs, now))
+      const result = await commit((draft, now) => ACTIONS[name](draft, safeArgs, now))
       if (name === 'payOrder' && safeArgs.outcome === 'fail') sendAlert('payment_failed', { order: result.order?.orderNo || safeArgs.orderId, amount: result.order?.total })
       return sendJson(res, 200, { ok: true, rev: state.meta.rev, ...scrubResult(role, name, result) })
     } catch (e) {
@@ -420,19 +439,22 @@ async function handleApi(req, res, pathname) {
     const { url } = await readBody(req)
     if (url && !/^https:\/\/[a-z0-9.-]+$/i.test(String(url))) return sendJson(res, 400, { ok: false, error: 'Expected an https address' })
     tunnelUrl = url ? String(url) : ''
-    commit(() => ({})) // push a new revision so open screens redraw their QR codes
+    await commit(() => ({})) // push a new revision so open screens redraw their QR codes
     return sendJson(res, 200, { ok: true, url: tunnelUrl })
   }
 
   if (req.method === 'POST' && pathname === '/api/reset') {
     const allowed = role === 'admin' || (req.headers['x-dineflow-secret'] && safeEqual(req.headers['x-dineflow-secret'], ADMIN_SECRET))
     if (!allowed) return sendJson(res, 403, { ok: false, error: 'Admin only' })
+    await serializeMutation(async () => {
     const fresh = createSeedState(Date.now(), '')
     fresh.meta.rev = (state.meta.rev || 0) + 1
+    if (cloudStore) await cloudStore.save(fresh)
     state = fresh
     alertMemory.delayed.clear()
     alertMemory.tables = null
     afterChange()
+    })
     return sendJson(res, 200, { ok: true })
   }
 
@@ -499,8 +521,10 @@ server.listen(PORT, HOST, () => {
   lanUrls().forEach((u) => console.log(`  network: ${u}`))
 })
 
-function shutdown() {
-  persistNow()
+async function shutdown() {
+  server.close()
+  await mutationTail
+  if (!cloudStore) persistNow()
   try { fs.unlinkSync(PID_FILE) } catch { /* already gone */ }
   process.exit(0)
 }
