@@ -76,6 +76,7 @@ function StaffInner() {
           </div>
         )}
 
+        {(state.serviceRequests || []).some(r => r.status === 'open') && <section className="card p-4 space-y-2"><h2 className="font-extrabold">Customer service requests</h2>{state.serviceRequests.filter(r => r.status === 'open').map(r => <div key={r.id} className="flex items-center justify-between gap-2"><span>{r.tableId} · {r.kind} · {fmtTime(r.createdAt)}</span><button className="btn-primary" onClick={() => run('resolveService',{requestId:r.id},'Request resolved')}>Resolve</button></div>)}</section>}
         <div className="grid gap-5 xl:grid-cols-5">
           {/* Queue */}
           <section className="space-y-3 xl:col-span-3">
