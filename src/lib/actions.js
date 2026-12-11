@@ -21,6 +21,10 @@ import { DEFAULT_LOYALTY, account, addPoints, pointsForSpend, publicAccount } fr
 import { ADMIN_ACTIONS_IMPL } from './admin-actions.js'
 
 const ACTIVE_ENTRY = ['waiting', 'called']
+function reservationConflict(state, tableId, party, now, exceptId) {
+  const end = now + (diningMinutes(state.settings, party, now) + state.settings.cleaningMinutes + state.settings.graceMinutes) * MIN
+  return (state.reservations || []).some(r => r.id !== exceptId && r.tableId === tableId && ['confirmed','arrived'].includes(r.status) && r.startsAt < end && r.endsAt > now)
+}
 
 // ───────────────────────── helpers ─────────────────────────
 
@@ -198,7 +202,7 @@ export function joinQueue(state, { phone, partySize, name, preference, source = 
 
   // Is there a free table that fairly belongs to this group? Then seat them straight away.
   const free = state.tables
-    .filter((t) => t.status === 'available' && t.capacity >= party)
+    .filter((t) => t.status === 'available' && t.capacity >= party && !reservationConflict(state, t.id, party, now))
     .sort((a, b) => a.capacity - b.capacity)
   for (const table of free) {
     const suggestion = suggestEntryForTable(state, table)
@@ -264,6 +268,8 @@ export function allocateTable(state, { entryId, tableId }, now) {
   if (entry.status !== 'waiting') throw new Error('Only waiting groups can be given a table')
   if (table.status !== 'available') throw new Error(`Table ${table.id} is not available`)
   if (table.capacity < entry.partySize) throw new Error(`Table ${table.id} seats ${table.capacity}, party is ${entry.partySize}`)
+
+  if (reservationConflict(state, table.id, entry.partySize, now, entry.reservationId)) throw new Error('Table is held for an upcoming reservation')
 
   // Everyone who fits this table and was passed over gets one skip (fairness rule).
   sortedWaiting(state)
@@ -378,6 +384,7 @@ export function seatWalkIn(state, { tableId, partySize }, now) {
   const n = Number(partySize)
   if (table.status !== 'available') throw new Error(`Table ${table.id} is not available`)
   if (!Number.isInteger(n) || n < 1 || n > table.capacity) throw new Error(`Party size must be between 1 and ${table.capacity}`)
+  if (reservationConflict(state, table.id, n, now)) throw new Error('Table is held for an upcoming reservation')
   const session = {
     id: nextId(state, 'session', 'S', 4),
     tableId: table.id,
@@ -918,6 +925,7 @@ export function upsertTable(state, { table }, now) {
 export function deleteTable(state, { id }, now) {
   const t = findTable(state, id)
   if (t.status !== 'available') throw new Error('Only an available table can be removed')
+  if ((state.reservations || []).some(r => r.tableId === id && ['confirmed','arrived'].includes(r.status))) throw new Error('Cancel active reservations before removing this table')
   state.tables = state.tables.filter((x) => x.id !== id)
   return {}
 }
@@ -961,6 +969,10 @@ export function housekeeping(state, now) {
     }
   }
   setPrepModel(state.settings.useAiTimings === false ? null : state.ml || null)
+
+  for (const r of state.reservations || []) {
+    if (r.status === 'confirmed' && now > r.startsAt + 15 * MIN) { r.status = 'no_show'; r.noShowAt = now; changed = true }
+  }
 
   // Cleaning finished → table available again.
   state.tables.forEach((t) => {
