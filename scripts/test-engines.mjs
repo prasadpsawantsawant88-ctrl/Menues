@@ -349,5 +349,17 @@ throws('old personal token rejected', () => txAct('openSession', { session: prev
 txEntry.status = 'completed'
 throws('completed visit cannot renew QR', () => txAct('renewSession', { entryId: txEntry.id }), 'active visits')
 
+const bookingState = createSeedState(NOW, '')
+const bookingTable = bookingState.tables.find(t => t.status === 'available' && t.capacity >= 2)
+const bookingArgs = { phone: '9876543218', name: 'Test guest', partySize: 2, tableId: bookingTable.id, startsAt: NOW + 60 * MIN }
+const booking = ACTIONS.createReservation(bookingState, bookingArgs, NOW).reservation
+check('reservation confirmed', booking.status === 'confirmed')
+throws('overlapping reservation rejected', () => ACTIONS.createReservation(bookingState, bookingArgs, NOW), 'already booked')
+throws('early check-in rejected', () => ACTIONS.checkInReservation(bookingState, { reservationId: booking.id }, NOW), '15 minutes')
+const arrival = ACTIONS.checkInReservation(bookingState, { reservationId: booking.id }, booking.startsAt)
+check('reservation check-in creates personal QR and booked session', arrival.entry.sessionToken && arrival.session.tableId === bookingTable.id && booking.status === 'arrived')
+ACTIONS.endSession(bookingState, { tableId: bookingTable.id }, booking.startsAt + 60 * MIN)
+check('reservation completes with dining session', booking.status === 'completed')
+
 console.log(`\n${passed} passed, ${failed} failed`)
 process.exit(failed ? 1 : 0)
