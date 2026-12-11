@@ -1012,7 +1012,32 @@ export function housekeeping(state, now) {
   return changed
 }
 
+// Staff-managed advance bookings, with explicit table and time window.
+export function createReservation(state, { phone, name, partySize, tableId, startsAt, durationMinutes = 90 }, now) {
+  const table = findTable(state, tableId)
+  const party = Number(partySize), start = Number(startsAt), duration = Number(durationMinutes)
+  if (!isValidPhone(phone)) throw new Error('Enter a valid mobile number')
+  if (!Number.isInteger(party) || party < 1 || party > table.capacity) throw new Error('Party exceeds table capacity')
+  if (!Number.isFinite(start) || start < now || start > now + 90 * 1440 * MIN) throw new Error('Choose a future time within 90 days')
+  if (!Number.isInteger(duration) || duration < 30 || duration > 240) throw new Error('Duration must be 30–240 minutes')
+  const end = start + duration * MIN
+  const reservations = state.reservations ||= []
+  if (reservations.some(r => r.tableId === tableId && ['confirmed','arrived'].includes(r.status) && r.startsAt < end && start < r.endsAt)) throw new Error('Table already booked for this time')
+  const reservation = { id: nextId(state, 'reservation', 'R', 5), phone: normalizePhone(phone), name: cleanText(name, 40), partySize: party, tableId, startsAt: start, endsAt: end, status: 'confirmed', createdAt: now }
+  reservations.push(reservation)
+  return { reservation }
+}
+export function cancelReservation(state, { reservationId }, now) {
+  const reservation = (state.reservations || []).find(r => r.id === reservationId)
+  if (!reservation || reservation.status !== 'confirmed') throw new Error('Only confirmed reservations can be cancelled')
+  reservation.status = 'cancelled'
+  reservation.cancelledAt = now
+  return { reservation }
+}
+
 export const ACTIONS = {
+  createReservation,
+  cancelReservation,
   joinQueue,
   cancelEntry,
   updateEntry,
