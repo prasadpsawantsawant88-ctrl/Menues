@@ -72,7 +72,7 @@ export function logStock(state, entry, now) {
 export function applyOrderItems(state, orderItems, sign, now, orderId, reason) {
   for (const item of orderItems) {
     const menu = state.menu.find((m) => m.id === item.menuItemId)
-    for (const r of menu?.recipe || []) {
+    for (const r of item.recipeSnapshot || menu?.recipe || []) {
       const ing = ingredientById(state, r.ingredientId)
       if (!ing) continue
       const change = sign * r.qty * item.qty
