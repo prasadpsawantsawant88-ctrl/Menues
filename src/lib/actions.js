@@ -123,13 +123,17 @@ function cancelOrderCompletely(state, order, reason, now) {
       const menu = state.menu.find((m) => m.id === item.menuItemId)
       if (menu && menu.stock != null) menu.stock += item.qty
     }
-    applyOrderItems(state, unstarted, +1, now, order.id, 'cancelled')
+    applyOrderItems(state, unstarted, +1, now, order.id, 'reservation_release')
+    for (const item of unstarted) item.inventoryStatus = 'released'
   }
   state.tasks.forEach((t) => {
     if (t.orderId === order.id && ['scheduled', 'received', 'preparing', 'ready'].includes(t.status)) t.status = 'cancelled'
   })
   state.orderItems.forEach((i) => {
-    if (i.orderId === order.id && i.status !== 'served') i.status = 'cancelled'
+    if (i.orderId === order.id && i.status !== 'served') {
+      if (i.inventoryStatus === 'consumed') { i.inventoryStatus = 'wasted'; i.wastedAt = now }
+      i.status = 'cancelled'
+    }
   })
   if (order.paymentStatus === 'paid') {
     const payment = state.payments.find((p) => p.orderId === order.id && p.status === 'paid')
@@ -157,7 +161,7 @@ export function joinQueue(state, { phone, partySize, name, preference, source = 
 
   // Same phone already in the queue: refuse. (Handing back the existing personal link would let
   // anyone who types a stranger's number take over that person's queue page.)
-  const existing = state.queue.find((q) => q.phone === p && ACTIVE_ENTRY.includes(q.status))
+  const existing = state.queue.find((q) => q.phone === p && (ACTIVE_ENTRY.includes(q.status) || (q.status === 'seated' && state.sessions.some((s) => s.id === q.sessionId && s.status === 'active'))))
   if (existing) throw new Error(`This number is already in the queue as ${existing.id}. Please ask the host if you need your QR code again.`)
 
   let customer = state.customers.find((c) => c.phone === p)
@@ -457,7 +461,7 @@ export function createOrder(state, { type, entryId, tableId, items, clientReques
   let session = null
   if (type === 'preorder') {
     entry = findEntry(state, entryId)
-    if (!['waiting', 'called', 'seated'].includes(entry.status)) throw new Error('This queue entry is no longer active')
+    if (!['waiting', 'called', 'seated'].includes(entry.status) || (entry.status === 'seated' && !state.sessions.some((s) => s.id === entry.sessionId && s.status === 'active'))) throw new Error('This queue entry is no longer active')
   } else if (type === 'qr') {
     table = findTable(state, tableId)
     session = state.sessions.find((s) => s.id === table.sessionId && s.status === 'active')
@@ -607,8 +611,10 @@ export function payOrder(state, { orderId, mode = 'demo', outcome = 'success', i
       if (menu.stock <= 0) menu.available = false
     }
     item.status = 'queued'
+    item.inventoryStatus = 'reserved'
+    item.recipeSnapshot = structuredClone(menu.recipe || [])
   })
-  applyOrderItems(state, items, -1, now, order.id, 'sale') // raw materials are used up the moment the order is paid
+  applyOrderItems(state, items, -1, now, order.id, 'reservation') // raw materials are used up the moment the order is paid
   settleLoyalty(state, order, now)
 
   // Kitchen tasks: pre-orders are SCHEDULED for later, table orders go straight to the kitchen.
@@ -670,7 +676,8 @@ export function cancelOrderItem(state, { orderItemId }, now) {
     refundItem(state, order, item.unitPrice * item.qty, now)
     const menu = state.menu.find((m) => m.id === item.menuItemId)
     if (menu && menu.stock != null) menu.stock += item.qty
-    applyOrderItems(state, [item], +1, now, order.id, 'cancelled') // nothing was cooked: ingredients go back
+    applyOrderItems(state, [item], +1, now, order.id, 'reservation_release')
+    item.inventoryStatus = 'released'
   }
   syncOrderStatus(state, order.id, now)
   const stillLive = state.orderItems.some((i) => i.orderId === order.id && i.status !== 'cancelled')
@@ -705,7 +712,11 @@ export function setTaskStatus(state, { taskId, status }, now) {
   if (status === 'preparing') {
     if (task.status === 'scheduled') task.override = true // started early by kitchen staff
     task.startedAt = now
-    if (item) item.startedAt = now // kept so the prep-time model knows when the dish was cooked
+    if (item) {
+      item.startedAt = now
+      item.inventoryStatus = 'consumed'
+      item.inventoryConsumedAt = now
+    }
   }
   if (status === 'ready') {
     task.readyAt = now
@@ -724,7 +735,11 @@ export function setTaskStatus(state, { taskId, status }, now) {
     if (order.paymentStatus === 'paid' && !item.refunded && ['scheduled', 'received'].includes(task.status)) {
       const menu = state.menu.find((m) => m.id === item.menuItemId)
       if (menu && menu.stock != null) menu.stock += item.qty
-      applyOrderItems(state, [item], +1, now, order.id, 'cancelled')
+      applyOrderItems(state, [item], +1, now, order.id, 'reservation_release')
+      item.inventoryStatus = 'released'
+    } else if (item.inventoryStatus === 'consumed') {
+      item.inventoryStatus = 'wasted'
+      item.wastedAt = now
     }
     item.status = 'cancelled'
     if (order.paymentStatus === 'paid' && !item.refunded) {
