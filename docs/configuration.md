@@ -1,0 +1,46 @@
+# Configuration
+
+All settings are optional. Put them in `.env` (the launchers create it from [`.env.example`](../.env.example) on first run) and restart (`STOP_DEMO`, then `START_DEMO`) after changes. With nothing set, DineFlow runs fully in Demo Mode with a local database file and no accounts.
+
+## Environment variables
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `PORT` | `5173` | Port the app runs on |
+| `HOST` | `0.0.0.0` | Interface to listen on (0.0.0.0 = reachable from phones) |
+| `PUBLIC_BASE_URL` | auto (Wi-Fi address) | Address printed in QR codes. Set for an https tunnel or hosted site. Admin, Kitchen & settings, *Public base URL* overrides it. |
+| `STAFF_PIN` / `KITCHEN_PIN` / `ADMIN_PIN` | 1111 / 2222 / 9999 | Sign-in PINs (usernames `staff`, `kitchen`, `admin`) |
+| `POWER_AUTOMATE_WEBHOOK_URL` | none | Enables alert webhooks ([Power Automate](integrations/power-automate.md)) |
+| `DATA_DIR` | `./data` | Where `demo-db.json`, `admin-secret.txt`, `dineflow.pid` and `server.log` live |
+| `CLOUDFLARED_BIN` | auto | Path to your own `cloudflared` program for `START_ONLINE` (otherwise the PATH, then an automatic download) |
+| `NO_BROWSER` | none | Set to `1` so the launchers do not open a browser |
+
+Server-side variables are read by `server/server.mjs` and never reach the browser.
+
+Optional static-hosting mirror (build-time, public values only, in `.env.local`): `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`. Vite bundles `VITE_*` values into the website code, so only public keys belong there. Not needed for the local demo. See [ADR 0001](adr/0001-json-file-store-instead-of-database.md).
+
+## Settings kept in the database
+
+Changed in Admin, Kitchen & settings (stored in `data/demo-db.json`, defaults from `baseSettings()` in `src/lib/seed.js`): opening hours, dining times per party size, peak hours and multiplier, cleaning and walk-in minutes, grace period, fairness limit (`maxSkips`), GST (default 5 %), kiosk PIN (default `1234`), public base URL, personal-link lifetime (`sessionHours`, default 6), queue alert threshold (default 6), automatic no-show, prep-time AI on/off, loyalty rules.
+
+## The local `data/` folder
+
+Created by the server on first start and ignored by git. Contents:
+
+| File | Purpose |
+|---|---|
+| `demo-db.json` | The whole restaurant state (the JSON store) |
+| `admin-secret.txt` | Local secret that lets the `RESET_DEMO` and `START_ONLINE` scripts call protected endpoints. Never sent to a browser. Treat as a secret. **An earlier version of this file was committed to git history and must be treated as exposed: stop the server, delete the file and start the server again; `server/server.mjs` creates a new random secret when the file is missing.** |
+| `dineflow.pid` | Process id, used by `STOP_DEMO` |
+| `server.log` | Server output when started by the launchers |
+
+## npm scripts
+
+| Script | Does |
+|---|---|
+| `npm start` | Run the server (`server/server.mjs`) |
+| `npm run launch` / `stop` / `reset` / `online` | The Node scripts behind the launchers in `scripts/launchers/` |
+| `npm run dev` | Vite dev server on port 5170 with `/api` proxied to the server on 5173. Without a running server the app uses browser-only local mode. |
+| `npm run build` | Production build into `dist/` (the server serves it) |
+| `npm test` | `test:engines` then `test:server` |
+| `npm run test:e2e` | Multi-device browser test; needs Playwright, which is not a declared dependency |

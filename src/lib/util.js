@@ -15,10 +15,6 @@ export function fmtMoney(n) {
   return '₹' + Math.round(n || 0).toLocaleString('en-IN')
 }
 
-export function minutesFrom(ms, now) {
-  return Math.max(0, Math.ceil((ms - now) / MIN))
-}
-
 export function fmtDuration(min) {
   if (min == null) return '—'
   if (min < 1) return '< 1 min'

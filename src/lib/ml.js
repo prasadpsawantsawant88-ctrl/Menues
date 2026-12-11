@@ -45,6 +45,7 @@ export function prepSamples(state) {
 
 function context(at) {
   const d = new Date(at)
+  // getDay(): 0 = Sunday … 6 = Saturday. Friday (5) is grouped with the weekend, as in the original code.
   return { hour: d.getHours(), weekend: [0, 5, 6].includes(d.getDay()) ? 1 : 0 }
 }
 
@@ -179,7 +180,7 @@ function round(x, d = 1) {
   return Math.round(x * f) / f
 }
 
-// Predicted cooking minutes, or null when there is no model. Clamped so a odd input can never produce
+// Predicted cooking minutes, or null when there is no model. Clamped so an odd input can never produce
 // an absurd time (between half and three times the dish's standard time).
 export function predictPrep(model, menuItem, qty = 1, at = Date.now()) {
   if (!model || !model.w) return null

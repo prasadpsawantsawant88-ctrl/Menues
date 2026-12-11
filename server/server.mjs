@@ -8,7 +8,7 @@
 //    their queue entry with the secret in their personal link.
 //  • Optional: Power Automate webhook alerts. Payments are a simulated "Pay" button (no payment provider).
 //
-// Start: node server/server.mjs      (or double-click START_DEMO.bat / ./START_DEMO.sh)
+// Start: node server/server.mjs      (or use the launcher for your OS in scripts/launchers/, e.g. START_DEMO.bat)
 
 import http from 'node:http'
 import fs from 'node:fs'
@@ -94,6 +94,9 @@ function persistNow() {
   }
 }
 
+// Every state change goes through here: run the action on a copy (copy-on-write), so an action that throws
+// leaves the live state untouched; then run housekeeping, bump the revision and push to all screens.
+// The revision (meta.rev) is what lets browsers ignore out-of-order updates.
 function commit(fn) {
   const draft = structuredClone(state)
   const now = Date.now()
@@ -166,6 +169,7 @@ const ADMIN_ACTIONS = new Set(['upsertMenuItem', 'deleteMenuItem', 'setAvailabil
   'upsertIngredient', 'deleteIngredient', 'receiveStock', 'adjustStock', 'setStockCount', 'upsertCategory', 'deleteCategory',
   'saveFloorPlan', 'retrainPrepModel', 'setPrepModelEnabled', 'adjustPoints', 'saveLoyaltyConfig'])
 
+// Constant-time comparison for PINs and secrets. timingSafeEqual needs equal-length buffers, hence the length check.
 function safeEqual(a, b) {
   const x = Buffer.from(String(a)), y = Buffer.from(String(b))
   return x.length === y.length && crypto.timingSafeEqual(x, y)
@@ -225,7 +229,7 @@ function scrubResult(role, name, result) {
 
 // ───────────────────────── logins ─────────────────────────
 
-const logins = new Map() // cookie token → { role, username, at }
+const logins = new Map() // cookie token → { role, username, at }. In memory only: a server restart signs everyone out.
 const LOGIN_TTL = 12 * 3600 * 1000
 
 function cookieOf(req, key) {
@@ -240,6 +244,7 @@ function roleOf(req) {
   return l.role
 }
 
+// Sliding-window rate limiter keyed by caller (e.g. 'login:<ip>'). Returns true when the caller is over the limit.
 const hits = new Map()
 function limited(key, max, windowMs) {
   const now = Date.now()

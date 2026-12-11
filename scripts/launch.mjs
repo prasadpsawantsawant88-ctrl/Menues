@@ -1,5 +1,5 @@
 // Starts DineFlow in the background, prints the addresses and opens the browser.
-// Used by START_DEMO / INSTALL_AND_START. Safe to run twice.
+// Used by the START_DEMO / INSTALL_AND_START launchers in scripts/launchers/. Safe to run twice.
 import fs from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
