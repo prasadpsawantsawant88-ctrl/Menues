@@ -68,6 +68,7 @@ export default function TableOrder() {
       {serviceMessage && <div className="px-4"><Notice>{serviceMessage}</Notice></div>}
       <div className="p-4"><button className="btn-ghost" onClick={async () => { const r = await act('diningBill',{tableId:table.id}); setBill(r.ok ? r.bill : null); setError(r.ok ? '' : r.error) }}>View consolidated bill</button>
       {bill && <div className="card mt-2 p-3"><h2 className="font-bold">Dining summary</h2>{bill.lines.map(l => <div key={l.orderId}>{l.orderNo} · ₹{l.total} · refunded ₹{l.refunded}</div>)}<div>Paid: ₹{bill.paid}</div><div>Pending: ₹{bill.pending}</div><strong>Total: ₹{bill.total}</strong></div>}</div>
+      <div className="p-4"><button className="btn-ghost" onClick={async()=>{const value=prompt('Rate your visit (1–5)'); if(value===null)return; const comment=prompt('Optional feedback')||''; const result=await act('submitFeedback',{tableId:table.id,rating:Number(value),comment}); setError(result.ok?'':result.error); if(result.ok)setServiceMessage('Thank you for your feedback')}}>Rate your visit</button></div>
       <MenuBrowser mode="qr" table={table} onPaid={(id) => navigate(`/order/${id}`)} />
     </CustomerShell>
   )
