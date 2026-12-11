@@ -21,6 +21,8 @@ function StaffInner() {
   const now = useNow(5000)
   const [msg, setMsg] = useState({ tone: '', text: '' })
   const [showAdd, setShowAdd] = useState(false)
+  const [showReservations, setShowReservations] = useState(false)
+  const [showWaiters, setShowWaiters] = useState(false)
   const [qr, setQr] = useState(null)
   const [showSms, setShowSms] = useState(false)
   const [editing, setEditing] = useState(null)
@@ -51,6 +53,8 @@ function StaffInner() {
       title="Queue & tables"
       actions={
         <>
+          <button className="btn-ghost !py-2 text-xs" onClick={() => setShowWaiters(true)}>Waiters</button>
+          <button className="btn-ghost !py-2 text-xs" onClick={() => setShowReservations(true)}>Reservations</button>
           <button className="btn-ghost !py-2 text-xs" onClick={() => setShowSms(true)}><MessageSquare size={14} /> Activity log</button>
           <button className="btn-primary !py-2 text-xs" onClick={() => setShowAdd(true)}><UserPlus size={14} /> Add customer</button>
         </>
@@ -72,6 +76,7 @@ function StaffInner() {
           </div>
         )}
 
+        {(state.serviceRequests || []).some(r => r.status === 'open') && <section className="card p-4 space-y-2"><h2 className="font-extrabold">Customer service requests</h2>{state.serviceRequests.filter(r => r.status === 'open').map(r => <div key={r.id} className="flex items-center justify-between gap-2"><span>{r.tableId} · {r.kind} · {fmtTime(r.createdAt)}</span><button className="btn-primary" onClick={() => run('resolveService',{requestId:r.id},'Request resolved')}>Resolve</button></div>)}</section>}
         <div className="grid gap-5 xl:grid-cols-5">
           {/* Queue */}
           <section className="space-y-3 xl:col-span-3">
@@ -166,6 +171,8 @@ function StaffInner() {
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       {t.status === 'available' && sug && <button className="btn-primary !px-2.5 !py-1 text-xs" onClick={() => run('allocateTable', { entryId: sug.entry.id, tableId: t.id }, `${t.id} allocated to ${sug.entry.id}`)}>Allocate</button>}
                       {t.status === 'available' && <button className="btn-ghost !px-2.5 !py-1 text-xs" onClick={() => setWalkIn(t)}>Seat walk-in</button>}
+                      {t.status === 'occupied' && <button className="btn-ghost !px-2.5 !py-1 text-xs" onClick={() => run('autoAssignWaiter', { tableId:t.id }, 'Waiter assigned')}>Auto assign</button>}
+                      {t.status === 'occupied' && <button className="btn-ghost !px-2.5 !py-1 text-xs" onClick={() => { const name = prompt('Assign waiter', session?.waiterName || ''); if (name?.trim()) run('assignWaiter', { tableId: t.id, waiterName: name }, 'Waiter assigned') }}>{session?.waiterName ? `Waiter: ${session.waiterName}` : 'Assign waiter'}</button>}
                       {t.status === 'occupied' && <button className="btn-ghost !px-2.5 !py-1 text-xs" onClick={() => run('endSession', { tableId: t.id }, `${t.id} is now being cleaned`)}>Guests left</button>}
                       {t.status === 'cleaning' && <button className="btn-ghost !px-2.5 !py-1 text-xs" onClick={() => run('setTableStatus', { tableId: t.id, status: 'available' }, `${t.id} available`)}>Mark clean</button>}
                     </div>
@@ -177,6 +184,8 @@ function StaffInner() {
         </div>
       </div>
 
+      {showWaiters && <Modal title="Waiter roster" onClose={() => setShowWaiters(false)}><button className="btn-primary" onClick={() => { const name = prompt('Waiter name'); if (name?.trim()) run('saveWaiter', { name }, 'Waiter added') }}>Add waiter</button>{(state.waiters || []).map(w => <div key={w.id} className="card mt-2 p-3 flex justify-between items-center"><span>{w.name} · {state.sessions.filter(s => s.status === 'active' && s.waiterName === w.name).reduce((n,s) => n+s.partySize,0)} guests</span><button className="btn-ghost" onClick={() => run('saveWaiter', { waiterId:w.id, name:w.name, available:!w.available }, 'Availability updated')}>{w.available ? 'Available' : 'Off duty'}</button></div>)}</Modal>}
+      {showReservations && <Reservations onClose={() => setShowReservations(false)} onQr={(entry) => { setShowReservations(false); setQr({ id: entry.id, secret: entry.sessionToken, expiresAt: entry.sessionExpiresAt }) }} />}
       {showAdd && <AddCustomer onClose={() => setShowAdd(false)} onDone={(r) => { setShowAdd(false); if (r.entry?.sessionToken) setQr({ id: r.entry.id, secret: r.entry.sessionToken, expiresAt: r.entry.sessionExpiresAt }); setMsg({ tone: 'good', text: r.seatedImmediately ? `${r.entry.id} was seated straight away at ${r.table.id}` : `Added ${r.entry.id} to the queue` }) }} />}
       {editing && <EditEntry entry={editing} onClose={() => setEditing(null)} run={run} />}
       {tablePick && (
@@ -273,4 +282,44 @@ function SmsLog({ onClose }) {
       </div>
     </Modal>
   )
+}
+
+function Reservations({ onClose, onQr }) {
+  const { state, act } = useStore()
+  const [form, setForm] = useState({ name: '', phone: '', partySize: 2, tableId: '', startsAt: '', durationMinutes: 90 })
+  const [message, setMessage] = useState('')
+  const [busy, setBusy] = useState(false)
+  const change = (key, value) => setForm(f => ({ ...f, [key]: value }))
+  const run = async (name, args) => {
+    setBusy(true)
+    try {
+      const r = await act(name, args)
+      setMessage(r.ok ? 'Reservation updated' : r.error)
+      if (r.ok && name === 'checkInReservation') onQr(r.entry)
+    } catch (e) { setMessage(e.message) } finally { setBusy(false) }
+  }
+  const bookings = [...(state.reservations || [])].sort((a,b) => a.startsAt-b.startsAt)
+  return <Modal title="Reservations" onClose={onClose} wide>
+    <form className="grid grid-cols-2 gap-3" onSubmit={e => { e.preventDefault(); run('createReservation', { ...form, startsAt: new Date(form.startsAt).getTime() }) }}>
+      <Field label="Guest name"><input className="input" required value={form.name} onChange={e => change('name',e.target.value)} /></Field>
+      <Field label="Mobile"><input className="input" required type="tel" value={form.phone} onChange={e => change('phone',e.target.value)} /></Field>
+      <Field label="Party size"><input className="input" type="number" min="1" required value={form.partySize} onChange={e => change('partySize',e.target.value)} /></Field>
+      <Field label="Table"><select className="input" required value={form.tableId} onChange={e => change('tableId',e.target.value)}><option value="">Select table</option>{state.tables.filter(t => t.capacity >= Number(form.partySize)).map(t => <option key={t.id} value={t.id}>{t.id} · {t.capacity} seats</option>)}</select></Field>
+      <Field label="Booking time (local)"><input className="input" type="datetime-local" required value={form.startsAt} onChange={e => change('startsAt',e.target.value)} /></Field>
+      <Field label="Duration (minutes)"><input className="input" type="number" min="30" max="240" required value={form.durationMinutes} onChange={e => change('durationMinutes',e.target.value)} /></Field>
+      <button className="btn-primary col-span-2" disabled={busy}>Create reservation</button>
+    </form>
+    {message && <div className="my-3"><Notice>{message}</Notice></div>}
+    <div className="mt-4 space-y-2">
+      {bookings.length === 0 && <Empty>No reservations yet.</Empty>}
+      {bookings.map(r => <div key={r.id} className="card p-3">
+        <div className="font-bold">{r.id} · {r.name || 'Guest'} · {r.tableId}</div>
+        <div className="text-sm text-slate-600">{new Date(r.startsAt).toLocaleString()} · {r.partySize} guests · {r.status}</div>
+        {r.status === 'confirmed' && <div className="mt-2 flex gap-2">
+          <button className="btn-primary" disabled={busy} onClick={() => run('checkInReservation',{ reservationId:r.id })}>Check in</button>
+          <button className="btn-ghost" disabled={busy} onClick={() => { if (confirm('Cancel this reservation?')) run('cancelReservation',{ reservationId:r.id }) }}>Cancel</button>
+        </div>}
+      </div>)}
+    </div>
+  </Modal>
 }

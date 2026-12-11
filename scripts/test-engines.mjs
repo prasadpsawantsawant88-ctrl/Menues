@@ -245,10 +245,11 @@ const { order: invOrder } = act('createOrder', { type: 'qr', tableId: 'T02', ite
 check('stock is not used before payment', maida.stock === before)
 act('payOrder', { orderId: invOrder.id, outcome: 'success', idempotencyKey: 'inv-1' }, tt)
 check('paying uses up the recipe ingredients', Math.abs(before - maida.stock - 0.09 * 4) < 1e-6, `${before} → ${maida.stock}`)
-check('stock movement logged', state.stockLog.some((l) => l.orderId === invOrder.id && l.reason === 'sale'))
+check('stock reservation logged', state.stockLog.some((l) => l.orderId === invOrder.id && l.reason === 'reservation' && l.change < 0))
 const task = state.tasks.find((x) => x.orderId === invOrder.id)
 act('cancelOrderItem', { orderItemId: task.orderItemId }, tt + MIN)
 check('cancelling before cooking puts ingredients back', Math.abs(maida.stock - before) < 1e-6)
+check('stock release logged', state.stockLog.some(l => l.orderId === invOrder.id && l.reason === 'reservation_release' && l.change > 0))
 
 const fish = dish('Fish Amritsari')
 const fishIng = ingredientById(state, fish.recipe.find((r) => r.qty === 0.18).ingredientId)
@@ -325,6 +326,56 @@ throws('table outside the floor rejected', () => act('saveFloorPlan', { tables: 
 act('saveFloorPlan', { tables: [...moved, { id: 'T12', capacity: 4, zone: 'Indoor', shape: 'round', x: 700, y: 400, w: 80, h: 80 }], zones: [...state.layout.zones, { name: 'Terrace', color: '#a855f7' }] }, tt)
 check('new table and new zone added', state.tables.some((x) => x.id === 'T12') && state.layout.zones.some((z) => z.name === 'Terrace'))
 check('guests can choose the new zone', act('joinQueue', { phone: '9123456781', partySize: 2, preference: 'Terrace' }, tt + 9 * MIN).entry.preference === 'Terrace')
+
+console.log('\nTransaction integrity regressions')
+const tx = createSeedState(NOW, '')
+const txAct = (name, args) => ACTIONS[name](tx, args, NOW)
+const txEntry = txAct('joinQueue', { phone: '9876501234', partySize: 2 }).entry
+const coffee = tx.menu.find(m => m.name === 'Cold Coffee')
+const txOrder = txAct('createOrder', { type: 'preorder', entryId: txEntry.id, items: [{ menuItemId: coffee.id, qty: 1, options: [{ group: 'Add-on', label: 'Scoop of ice cream', price: -999 }] }] }).order
+check('client customisation price ignored', txOrder.subtotal === coffee.price + 40)
+throws('unknown customisation rejected', () => txAct('createOrder', { type: 'preorder', entryId: txEntry.id, items: [{ menuItemId: coffee.id, qty: 1, options: [{ group: 'Add-on', label: 'Unknown', price: 0 }] }] }), 'customisation')
+txAct('payOrder', { orderId: txOrder.id, idempotencyKey: 'tx-regression' })
+const txItem = tx.orderItems.find(i => i.orderId === txOrder.id)
+tx.settings.gstPercent = 18
+txAct('cancelOrderItem', { orderItemId: txItem.id })
+check('refund uses original total despite GST change', txOrder.refundedAmount === txOrder.total)
+throws('cancelled order cannot be paid again', () => txAct('payOrder', { orderId: txOrder.id }), 'closed')
+
+const previousToken = txEntry.sessionToken
+txAct('renewSession', { entryId: txEntry.id })
+check('renewal replaces the old personal token', txEntry.sessionToken !== previousToken)
+throws('old personal token rejected', () => txAct('openSession', { session: previousToken }), 'not valid')
+txEntry.status = 'completed'
+throws('completed visit cannot renew QR', () => txAct('renewSession', { entryId: txEntry.id }), 'active visits')
+
+const bookingState = createSeedState(NOW, '')
+const bookingTable = bookingState.tables.find(t => t.capacity >= 2)
+// Isolate the reservation fixture from seeded live dining activity.
+bookingTable.status = 'available'
+bookingTable.sessionId = null
+bookingTable.heldFor = null
+bookingState.queue = []
+bookingState.sessions = []
+const bookingArgs = { phone: '9876543218', name: 'Test guest', partySize: 2, tableId: bookingTable.id, startsAt: NOW + 60 * MIN }
+const booking = ACTIONS.createReservation(bookingState, bookingArgs, NOW).reservation
+check('reservation confirmed', booking.status === 'confirmed')
+throws('overlapping reservation rejected', () => ACTIONS.createReservation(bookingState, bookingArgs, NOW), 'already booked')
+throws('early check-in rejected', () => ACTIONS.checkInReservation(bookingState, { reservationId: booking.id }, NOW), '15 minutes')
+const arrival = ACTIONS.checkInReservation(bookingState, { reservationId: booking.id }, booking.startsAt)
+check('reservation check-in creates personal QR and booked session', arrival.entry.sessionToken && arrival.session.tableId === bookingTable.id && booking.status === 'arrived')
+const waiter = ACTIONS.saveWaiter(bookingState,{name:'Test waiter'},NOW).waiter
+ACTIONS.autoAssignWaiter(bookingState,{tableId:bookingTable.id},NOW)
+check('auto assignment records stable waiter ID', arrival.session.waiterId === waiter.id)
+const req = ACTIONS.requestService(bookingState,{tableId:bookingTable.id,kind:'water'},NOW).request
+check('duplicate service request is idempotent', ACTIONS.requestService(bookingState,{tableId:bookingTable.id,kind:'water'},NOW).request.id === req.id)
+ACTIONS.resolveService(bookingState,{requestId:req.id},NOW)
+check('service request resolved',req.status === 'resolved')
+const billReq = ACTIONS.requestService(bookingState,{tableId:bookingTable.id,kind:'bill'},NOW).request
+check('empty dining bill reconciles', ACTIONS.diningBill(bookingState,{tableId:bookingTable.id}).bill.total === 0)
+ACTIONS.endSession(bookingState, { tableId: bookingTable.id }, booking.startsAt + 60 * MIN)
+check('departure closes outstanding service requests',billReq.status === 'closed')
+check('reservation completes with dining session', booking.status === 'completed')
 
 console.log(`\n${passed} passed, ${failed} failed`)
 process.exit(failed ? 1 : 0)

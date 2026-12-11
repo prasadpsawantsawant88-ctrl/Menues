@@ -11,6 +11,7 @@
 // Start: node server/server.mjs      (or use the launcher for your OS in scripts/launchers/, e.g. START_DEMO.bat)
 
 import http from 'node:http'
+import { createCloudStore } from './cloud-state.mjs'
 import fs from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
@@ -46,6 +47,13 @@ const SECRET_FILE = path.join(DATA_DIR, 'admin-secret.txt')
 fs.mkdirSync(DATA_DIR, { recursive: true })
 
 const ACCOUNTS = DEMO_ACCOUNTS.map((a) => ({ ...a, pin: env[`${a.role.toUpperCase()}_PIN`] || a.pin }))
+const PUBLIC_DEPLOYMENT = env.MENUES_PUBLIC_DEPLOYMENT === 'true'
+if (PUBLIC_DEPLOYMENT) {
+  if (!env.SUPABASE_URL || !(env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY)) throw new Error('Public deployment requires cloud storage')
+  if (!/^https:\/\/[a-z0-9.-]+$/i.test(env.PUBLIC_BASE_URL || '')) throw new Error('Public deployment requires an HTTPS PUBLIC_BASE_URL')
+  const pins = ACCOUNTS.map(a => env[`${a.role.toUpperCase()}_PIN`])
+  if (pins.some((pin,i) => !pin || pin.length < 8 || pin === DEMO_ACCOUNTS[i].pin) || new Set(pins).size !== pins.length) throw new Error('Public deployment requires distinct staff credentials of at least 8 characters')
+}
 const WEBHOOK = env.POWER_AUTOMATE_WEBHOOK_URL || ''
 
 // Local-only secret for reset/stop scripts. Never sent to a browser.
@@ -66,7 +74,13 @@ function lanUrls() {
 
 // ───────────────────────── state + persistence ─────────────────────────
 
-let state = loadOrSeed()
+const cloudStore = createCloudStore(env)
+let state = cloudStore ? await cloudStore.load() : loadOrSeed()
+if (!state) {
+  state = createSeedState(Date.now(), '')
+  await cloudStore.save(state)
+}
+if (cloudStore && (!state.meta || !state.ingredients || !state.layout)) throw new Error('Invalid cloud restaurant snapshot')
 setPrepModel(state.settings.useAiTimings === false ? null : state.ml || null)
 function loadOrSeed() {
   try {
@@ -94,34 +108,47 @@ function persistNow() {
   }
 }
 
+let mutationTail = Promise.resolve()
+function serializeMutation(fn) {
+  const work = mutationTail.then(fn)
+  mutationTail = work.catch(() => {})
+  return work
+}
+
 // Every state change goes through here: run the action on a copy (copy-on-write), so an action that throws
 // leaves the live state untouched; then run housekeeping, bump the revision and push to all screens.
 // The revision (meta.rev) is what lets browsers ignore out-of-order updates.
 function commit(fn) {
+  return serializeMutation(async () => {
   const draft = structuredClone(state)
   const now = Date.now()
   const result = fn(draft, now) // throws on invalid input → nothing changes
   housekeeping(draft, now)
   draft.meta.rev = (state.meta.rev || 0) + 1
+  if (cloudStore) await cloudStore.save(draft)
   state = draft
   afterChange()
   return result
+  })
 }
 
 function afterChange() {
-  persistSoon()
+  if (!cloudStore) persistSoon()
   broadcast()
   checkAlerts(state)
 }
 
 // Time moves on: expire no-shows, finish cleaning, start scheduled dishes, re-plan.
 setInterval(() => {
+  serializeMutation(async () => {
   const probe = structuredClone(state)
   if (housekeeping(probe, Date.now())) {
     probe.meta.rev = (state.meta.rev || 0) + 1
+    if (cloudStore) await cloudStore.save(probe)
     state = probe
     afterChange()
   } else checkAlerts(state)
+  }).catch(e => console.error('Housekeeping failed:', e.message))
 }, 5000)
 
 // ───────────────────────── who sees what ─────────────────────────
@@ -140,7 +167,7 @@ function view(role) {
   const { kioskPin, ...settings } = state.settings // only the admin ever receives the kiosk PIN
   // Stock levels, supplier prices, recipes and loyalty balances are for the admin only. Dishes keep "portionsLeft" so sold-out shows.
   const { ingredients, stockLog, loyaltyLog, ...rest0 } = base
-  const slim = { ...rest0, menu: base.menu.map(({ recipe, ...m }) => m) }
+  const slim = { ...rest0, menu: base.menu.map(({ recipe, ...m }) => m), orderItems: base.orderItems.map(({ recipeSnapshot, ...item }) => item) }
   if (role === 'staff') return { ...slim, settings, customers: [] } // staff see phones (masked on screen) and personal links
   // kitchen and the public never receive phone numbers, personal-link secrets or payment records
   return {
@@ -148,6 +175,10 @@ function view(role) {
     settings,
     customers: [],
     payments: [],
+    reservations: [],
+    feedback: [],
+    serviceRequests: [],
+    waiters: [],
     queue: base.queue.map(({ phone, name, customerId, sessionToken, ...rest }) => rest),
     orders: base.orders.map(({ clientRequestId, customerId, ...rest }) => rest),
   }
@@ -163,7 +194,7 @@ function viewJson(role) {
   return json
 }
 
-const PUBLIC_ACTIONS = new Set(['joinQueue', 'openSession', 'ackCall', 'cancelEntry', 'createOrder', 'payOrder', 'cancelOrderItem', 'seatWalkIn', 'myLoyalty'])
+const PUBLIC_ACTIONS = new Set(['joinQueue', 'openSession', 'ackCall', 'cancelEntry', 'createOrder', 'payOrder', 'cancelOrderItem', 'seatWalkIn', 'myLoyalty', 'requestService', 'diningBill', 'submitFeedback'])
 const KITCHEN_ACTIONS = new Set(['setTaskStatus', 'delayTask', 'setTaskPriority', 'startTaskNow', 'reportUnavailable'])
 const ADMIN_ACTIONS = new Set(['upsertMenuItem', 'deleteMenuItem', 'setAvailability', 'upsertTable', 'deleteTable', 'updateSettings', 'updateStation',
   'upsertIngredient', 'deleteIngredient', 'receiveStock', 'adjustStock', 'setStockCount', 'upsertCategory', 'deleteCategory',
@@ -195,12 +226,21 @@ function authorize(role, name, args) {
   if (name === 'myLoyalty') return state.queue.some((q) => ownsEntry(q, args.session, now)) ? null : { status: 403, error: 'Open your personal link to see your rewards' }
   if (name === 'ackCall' || name === 'cancelEntry') return needsOwner(args.entryId)
   if (name === 'createOrder' && args.type === 'preorder') return needsOwner(args.entryId)
+  if (name === 'submitFeedback' || name === 'diningBill' || name === 'requestService' || (PUBLIC_DEPLOYMENT && name === 'createOrder' && args.type !== 'preorder')) {
+    const table = state.tables.find(t => t.id === args.tableId)
+    const visit = state.sessions.find(s => s.id === table?.sessionId && s.status === 'active')
+    return needsOwner(visit?.queueEntryId)
+  }
   if (name === 'payOrder' || name === 'cancelOrderItem') {
     const orderId = name === 'payOrder' ? args.orderId : state.orderItems.find((i) => i.id === args.orderItemId)?.orderId
     const order = state.orders.find((o) => o.id === orderId)
     if (order?.type === 'preorder') return needsOwner(order.queueEntryId)
+    if (PUBLIC_DEPLOYMENT) {
+      const visit = state.sessions.find(s => s.id === order?.sessionId && s.status === 'active')
+      return needsOwner(visit?.queueEntryId)
+    }
   }
-  if (name === 'seatWalkIn' && !state.settings.demoShortcuts) return { status: 403, error: 'Ask the host to seat you' }
+  if (name === 'seatWalkIn' && (PUBLIC_DEPLOYMENT || !state.settings.demoShortcuts)) return { status: 403, error: 'Ask the host to seat you' }
   return null
 }
 
@@ -234,7 +274,7 @@ const LOGIN_TTL = 12 * 3600 * 1000
 
 function cookieOf(req, key) {
   const m = (req.headers.cookie || '').split(';').map((c) => c.trim()).find((c) => c.startsWith(key + '='))
-  return m ? decodeURIComponent(m.slice(key.length + 1)) : null
+  try { return m ? decodeURIComponent(m.slice(key.length + 1)) : null } catch { return null }
 }
 function roleOf(req) {
   const t = cookieOf(req, 'dfauth')
@@ -261,13 +301,14 @@ const clients = new Set()
 function broadcast() {
   for (const c of clients) {
     try {
+      if (roleOf(c.req) !== c.role) { c.res.end(); clients.delete(c); continue }
       c.res.write(`event: state\ndata: ${viewJson(c.role)}\n\n`)
     } catch { clients.delete(c) }
   }
 }
 setInterval(() => {
   for (const c of clients) {
-    try { c.res.write(': keep-alive\n\n') } catch { clients.delete(c) }
+    try { if (roleOf(c.req) !== c.role) { c.res.end(); clients.delete(c); continue } c.res.write(': keep-alive\n\n') } catch { clients.delete(c) }
   }
 }, 15000).unref()
 
@@ -335,7 +376,7 @@ function readBody(req) {
 let tunnelUrl = ''
 
 function resolvedBaseUrl() {
-  return state.settings.publicBaseUrl || tunnelUrl || env.PUBLIC_BASE_URL || lanUrls()[0] || `http://localhost:${PORT}`
+  return (PUBLIC_DEPLOYMENT ? env.PUBLIC_BASE_URL : '') || state.settings.publicBaseUrl || tunnelUrl || env.PUBLIC_BASE_URL || lanUrls()[0] || `http://localhost:${PORT}`
 }
 
 // ───────────────────────── API ─────────────────────────
@@ -365,7 +406,7 @@ async function handleApi(req, res, pathname) {
     if (clients.size > 300) return sendJson(res, 503, { error: 'Too many open screens' })
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' })
     res.write(`retry: 2000\nevent: state\ndata: ${viewJson(role)}\n\n`)
-    const client = { res, role }
+    const client = { res, role, req }
     clients.add(client)
     req.on('close', () => clients.delete(client))
     return
@@ -380,7 +421,7 @@ async function handleApi(req, res, pathname) {
     if (!account) return sendJson(res, 401, { ok: false, error: 'Wrong username or PIN' })
     const token = crypto.randomBytes(32).toString('hex')
     logins.set(token, { role: account.role, username: account.username, at: Date.now() })
-    const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : ''
+    const secure = PUBLIC_DEPLOYMENT || req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : ''
     return sendJson(res, 200, { ok: true, role: account.role, username: account.username }, { 'Set-Cookie': `dfauth=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${LOGIN_TTL / 1000}${secure}` })
   }
 
@@ -409,8 +450,13 @@ async function handleApi(req, res, pathname) {
       safeArgs.mode = 'demo' // simulated payment only
     }
     try {
-      if (name === 'myLoyalty') return sendJson(res, 200, { ok: true, rev: state.meta.rev, ...ACTIONS[name](state, safeArgs, Date.now()) }) // read-only: no new revision
-      const result = commit((draft, now) => ACTIONS[name](draft, safeArgs, now))
+      if (name === 'myLoyalty' || name === 'diningBill') return sendJson(res, 200, { ok: true, rev: state.meta.rev, ...ACTIONS[name](state, safeArgs, Date.now()) }) // read-only: no new revision
+      const result = await commit((draft, now) => {
+        if (roleOf(req) !== role) throw new Error('Authentication changed; retry the request')
+        const deniedNow = authorize(role, name, args)
+        if (deniedNow) throw new Error(deniedNow.error)
+        return ACTIONS[name](draft, safeArgs, now)
+      })
       if (name === 'payOrder' && safeArgs.outcome === 'fail') sendAlert('payment_failed', { order: result.order?.orderNo || safeArgs.orderId, amount: result.order?.total })
       return sendJson(res, 200, { ok: true, rev: state.meta.rev, ...scrubResult(role, name, result) })
     } catch (e) {
@@ -425,19 +471,23 @@ async function handleApi(req, res, pathname) {
     const { url } = await readBody(req)
     if (url && !/^https:\/\/[a-z0-9.-]+$/i.test(String(url))) return sendJson(res, 400, { ok: false, error: 'Expected an https address' })
     tunnelUrl = url ? String(url) : ''
-    commit(() => ({})) // push a new revision so open screens redraw their QR codes
+    await commit(() => ({})) // push a new revision so open screens redraw their QR codes
     return sendJson(res, 200, { ok: true, url: tunnelUrl })
   }
 
   if (req.method === 'POST' && pathname === '/api/reset') {
+    if (PUBLIC_DEPLOYMENT) return sendJson(res, 403, { ok: false, error: 'Reset disabled in public deployment' })
     const allowed = role === 'admin' || (req.headers['x-dineflow-secret'] && safeEqual(req.headers['x-dineflow-secret'], ADMIN_SECRET))
     if (!allowed) return sendJson(res, 403, { ok: false, error: 'Admin only' })
+    await serializeMutation(async () => {
     const fresh = createSeedState(Date.now(), '')
     fresh.meta.rev = (state.meta.rev || 0) + 1
+    if (cloudStore) await cloudStore.save(fresh)
     state = fresh
     alertMemory.delayed.clear()
     alertMemory.tables = null
     afterChange()
+    })
     return sendJson(res, 200, { ok: true })
   }
 
@@ -504,8 +554,10 @@ server.listen(PORT, HOST, () => {
   lanUrls().forEach((u) => console.log(`  network: ${u}`))
 })
 
-function shutdown() {
-  persistNow()
+async function shutdown() {
+  server.close()
+  await mutationTail
+  if (!cloudStore) persistNow()
   try { fs.unlinkSync(PID_FILE) } catch { /* already gone */ }
   process.exit(0)
 }

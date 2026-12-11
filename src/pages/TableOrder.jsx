@@ -14,6 +14,8 @@ export default function TableOrder() {
   const { state, act } = useStore()
   const [party, setParty] = useState(2)
   const [error, setError] = useState('')
+  const [serviceMessage, setServiceMessage] = useState('')
+  const [bill, setBill] = useState(null)
   const table = state.tables.find((t) => t.id === tableId.toUpperCase())
 
   if (!table) {
@@ -38,7 +40,7 @@ export default function TableOrder() {
               {table.status === 'reserved' ? 'This table is being held for a waiting group.' : table.status === 'cleaning' ? 'This table is being cleaned.' : 'Please ask the host to seat you first, then scan again.'}
             </p>
           </div>
-          {table.status === 'available' && (
+          {table.status === 'available' && state.settings.demoShortcuts && (
             <div className="rounded-2xl border border-dashed border-amber-300 bg-amber-50 p-4">
               <div className="text-xs font-bold uppercase text-amber-800">Demo shortcut</div>
               <p className="mb-2 text-sm text-amber-900">In real life the host seats you. For the demo you can seat a walk-in party here to try QR ordering.</p>
@@ -54,12 +56,19 @@ export default function TableOrder() {
 
   return (
     <CustomerShell title={`Table ${table.id}`} subtitle={`Party of ${session.partySize} · seated ${fmtTime(session.seatedAt)}`} back="/">
+      <div className="px-4 pt-4"><Notice>Use the same phone on which you opened your personal entrance QR. If ordering is denied, reopen that personal link or ask the host for assistance.</Notice></div>
       {orders.length > 0 && (
         <div className="space-y-3 p-4">
           <h2 className="text-lg font-extrabold">Your orders</h2>
-          {orders.map((o) => <OrderCard key={o.id} order={o} allowCancel onCancelItem={(i) => act('cancelOrderItem', { orderItemId: i.id })} />)}
+          {orders.map((o) => <OrderCard key={o.id} order={o} allowCancel onCancelItem={async (i) => { const r = await act('cancelOrderItem', { orderItemId: i.id }); setError(r.ok ? '' : r.error) }} />)}
         </div>
       )}
+      {error && <div className="px-4"><Notice tone="bad">{error}</Notice></div>}
+      <div className="p-4 flex flex-wrap gap-2">{[['water','Water'],['assistance','Call waiter'],['bill','Request bill']].map(([kind,label]) => <button key={kind} className="btn-ghost" onClick={async () => { const r = await act('requestService',{tableId:table.id,kind}); setError(r.ok ? '' : r.error); if(r.ok) setServiceMessage('Request sent to staff') }}>{label}</button>)}</div>
+      {serviceMessage && <div className="px-4"><Notice>{serviceMessage}</Notice></div>}
+      <div className="p-4"><button className="btn-ghost" onClick={async () => { const r = await act('diningBill',{tableId:table.id}); setBill(r.ok ? r.bill : null); setError(r.ok ? '' : r.error) }}>View consolidated bill</button>
+      {bill && <div className="card mt-2 p-3"><h2 className="font-bold">Dining summary</h2>{bill.lines.map(l => <div key={l.orderId}>{l.orderNo} · ₹{l.total} · refunded ₹{l.refunded}</div>)}<div>Paid: ₹{bill.paid}</div><div>Pending: ₹{bill.pending}</div><strong>Total: ₹{bill.total}</strong></div>}</div>
+      <div className="p-4"><button className="btn-ghost" onClick={async()=>{const value=prompt('Rate your visit (1–5)'); if(value===null)return; const comment=prompt('Optional feedback')||''; const result=await act('submitFeedback',{tableId:table.id,rating:Number(value),comment}); setError(result.ok?'':result.error); if(result.ok)setServiceMessage('Thank you for your feedback')}}>Rate your visit</button></div>
       <MenuBrowser mode="qr" table={table} onPaid={(id) => navigate(`/order/${id}`)} />
     </CustomerShell>
   )

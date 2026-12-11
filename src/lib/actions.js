@@ -21,6 +21,10 @@ import { DEFAULT_LOYALTY, account, addPoints, pointsForSpend, publicAccount } fr
 import { ADMIN_ACTIONS_IMPL } from './admin-actions.js'
 
 const ACTIVE_ENTRY = ['waiting', 'called']
+function reservationConflict(state, tableId, party, now, exceptId) {
+  const end = now + (diningMinutes(state.settings, party, now) + state.settings.cleaningMinutes + state.settings.graceMinutes) * MIN
+  return (state.reservations || []).some(r => r.id !== exceptId && r.tableId === tableId && ['confirmed','arrived'].includes(r.status) && r.startsAt < end && r.endsAt > now)
+}
 
 // ───────────────────────── helpers ─────────────────────────
 
@@ -88,27 +92,63 @@ export function syncOrderStatus(state, orderId, now) {
   if (order.status === 'served' && !order.servedAt) order.servedAt = now
 }
 
-function refundItem(state, order, amountExcludingTax) {
-  const amount = Math.round(amountExcludingTax * (1 + state.settings.gstPercent / 100))
-  const payment = state.payments.find((p) => p.orderId === order.id && p.status === 'paid')
-  if (payment) payment.refundedAmount = (payment.refundedAmount || 0) + amount
+function refundItem(state, order, amountExcludingTax, now) {
+  const previousBase = order.refundedBase ?? (order.total > 0 ? (order.refundedAmount || 0) * order.subtotal / order.total : 0)
+  const nextBase = Math.min(order.subtotal, previousBase + amountExcludingTax)
+  const target = order.subtotal > 0 ? Math.round(order.total * nextBase / order.subtotal) : 0
+  const amount = Math.max(0, Math.min(order.total - (order.refundedAmount || 0), target - (order.refundedAmount || 0)))
+  order.refundedBase = nextBase
+  let refundLeft = amount
+  for (const payment of state.payments.filter(p=>p.orderId===order.id && p.status==='paid')) {
+    const part = Math.min(refundLeft, Math.max(0,payment.amount-(payment.refundedAmount||0)))
+    payment.refundedAmount=(payment.refundedAmount||0)+part
+    refundLeft-=part
+  }
   order.refundedAmount = (order.refundedAmount || 0) + amount
+  const customer = state.customers.find((c) => c.id === order.customerId)
+  if (customer && nextBase > previousBase) {
+    account(customer)
+    customer.totalSpend = Math.max(0, customer.totalSpend - amount)
+    const reversal = Math.floor((order.pointsEarned || 0) * nextBase / (order.subtotal || 1)) - (order.pointsReversed || 0)
+    if (reversal > 0) {
+      addPoints(state, customer, -reversal, 'refund_reversal', now, { orderId: order.id })
+      order.pointsReversed = (order.pointsReversed || 0) + reversal
+      customer.lifetimePoints = Math.max(0, customer.lifetimePoints - reversal)
+    }
+    if (nextBase >= order.subtotal && order.rewardPoints && !order.rewardRestored) {
+      addPoints(state, customer, order.rewardPoints, 'reward_restored', now, { orderId: order.id })
+      customer.lifetimePoints -= order.rewardPoints
+      order.rewardRestored = true
+    }
+  }
   return amount
 }
 
 function cancelOrderCompletely(state, order, reason, now) {
+  if (order.paymentStatus === 'paid') {
+    const unstarted = state.orderItems.filter((i) => i.orderId === order.id && !i.refunded && state.tasks.some((t) => t.orderItemId === i.id && ['scheduled', 'received'].includes(t.status)))
+    for (const item of unstarted) {
+      const menu = state.menu.find((m) => m.id === item.menuItemId)
+      if (menu && menu.stock != null) menu.stock += item.qty
+    }
+    applyOrderItems(state, unstarted, +1, now, order.id, 'reservation_release')
+    for (const item of unstarted) item.inventoryStatus = 'released'
+  }
   state.tasks.forEach((t) => {
-    if (t.orderId === order.id && ['scheduled', 'received', 'preparing'].includes(t.status)) t.status = 'cancelled'
+    if (t.orderId === order.id && ['scheduled', 'received', 'preparing', 'ready'].includes(t.status)) t.status = 'cancelled'
   })
   state.orderItems.forEach((i) => {
-    if (i.orderId === order.id && i.status !== 'served') i.status = 'cancelled'
+    if (i.orderId === order.id && i.status !== 'served') {
+      if (i.inventoryStatus === 'consumed') { i.inventoryStatus = 'wasted'; i.wastedAt = now }
+      i.status = 'cancelled'
+    }
   })
   if (order.paymentStatus === 'paid') {
     const payment = state.payments.find((p) => p.orderId === order.id && p.status === 'paid')
     const unserved = state.orderItems.filter((i) => i.orderId === order.id && i.status === 'cancelled' && !i.refunded)
     const amt = unserved.reduce((s, i) => s + i.unitPrice * i.qty, 0)
     unserved.forEach((i) => (i.refunded = true))
-    if (amt > 0) refundItem(state, order, amt)
+    if (amt > 0) refundItem(state, order, amt, now)
     if (payment) payment.status = payment.refundedAmount >= order.total ? 'refund_initiated' : payment.status
     order.paymentStatus = order.refundedAmount >= order.total ? 'refund_initiated' : order.paymentStatus
   }
@@ -119,7 +159,7 @@ function cancelOrderCompletely(state, order, reason, now) {
 
 // ───────────────────────── queue ─────────────────────────
 
-export function joinQueue(state, { phone, partySize, name, preference, source = 'self' }, now) {
+export function joinQueue(state, { phone, partySize, name, preference, source = 'self', reservationId }, now) {
   if (!isValidPhone(phone)) throw new Error('Enter a valid 10-digit Indian mobile number')
   const party = Number(partySize)
   if (!Number.isInteger(party) || party < 1) throw new Error('Party size must be a whole number of at least 1')
@@ -129,7 +169,7 @@ export function joinQueue(state, { phone, partySize, name, preference, source = 
 
   // Same phone already in the queue: refuse. (Handing back the existing personal link would let
   // anyone who types a stranger's number take over that person's queue page.)
-  const existing = state.queue.find((q) => q.phone === p && ACTIVE_ENTRY.includes(q.status))
+  const existing = state.queue.find((q) => q.phone === p && (ACTIVE_ENTRY.includes(q.status) || (q.status === 'seated' && state.sessions.some((s) => s.id === q.sessionId && s.status === 'active'))))
   if (existing) throw new Error(`This number is already in the queue as ${existing.id}. Please ask the host if you need your QR code again.`)
 
   let customer = state.customers.find((c) => c.phone === p)
@@ -166,9 +206,9 @@ export function joinQueue(state, { phone, partySize, name, preference, source = 
 
   // Is there a free table that fairly belongs to this group? Then seat them straight away.
   const free = state.tables
-    .filter((t) => t.status === 'available' && t.capacity >= party)
+    .filter((t) => t.status === 'available' && t.capacity >= party && !reservationConflict(state, t.id, party, now))
     .sort((a, b) => a.capacity - b.capacity)
-  for (const table of free) {
+  for (const table of reservationId ? [] : free) {
     const suggestion = suggestEntryForTable(state, table)
     if (suggestion && suggestion.entry.id === entry.id) {
       allocateTable(state, { entryId: entry.id, tableId: table.id }, now)
@@ -233,6 +273,8 @@ export function allocateTable(state, { entryId, tableId }, now) {
   if (table.status !== 'available') throw new Error(`Table ${table.id} is not available`)
   if (table.capacity < entry.partySize) throw new Error(`Table ${table.id} seats ${table.capacity}, party is ${entry.partySize}`)
 
+  if (reservationConflict(state, table.id, entry.partySize, now, entry.reservationId)) throw new Error('Table is held for an upcoming reservation')
+
   // Everyone who fits this table and was passed over gets one skip (fairness rule).
   sortedWaiting(state)
     .filter((q) => q.id !== entry.id)
@@ -268,6 +310,7 @@ export function openSession(state, { session }, now) {
 // Staff only: replace a lost or leaked personal link with a fresh one.
 export function renewSession(state, { entryId }, now) {
   const entry = findEntry(state, entryId)
+  if (!ACTIVE_ENTRY.includes(entry.status) && !(entry.status === 'seated' && state.sessions.some(s => s.id === entry.sessionId && s.status === 'active'))) throw new Error('Only active visits can receive a new personal link')
   entry.sessionToken = newSessionToken()
   entry.sessionExpiresAt = now + (state.settings.sessionHours || 6) * 60 * MIN
   entry.sessionOpenedAt = null
@@ -345,6 +388,7 @@ export function seatWalkIn(state, { tableId, partySize }, now) {
   const n = Number(partySize)
   if (table.status !== 'available') throw new Error(`Table ${table.id} is not available`)
   if (!Number.isInteger(n) || n < 1 || n > table.capacity) throw new Error(`Party size must be between 1 and ${table.capacity}`)
+  if (reservationConflict(state, table.id, n, now)) throw new Error('Table is held for an upcoming reservation')
   const session = {
     id: nextId(state, 'session', 'S', 4),
     tableId: table.id,
@@ -366,8 +410,13 @@ export function endSession(state, { tableId }, now) {
   if (table.status !== 'occupied') throw new Error('Table is not occupied')
   const session = state.sessions.find((s) => s.id === table.sessionId)
   if (session) {
+    const unresolved = state.orders.some((o) => o.sessionId === session.id && (!['served', 'cancelled'].includes(o.status) || (o.status !== 'cancelled' && o.paymentStatus !== 'paid')))
+    if (unresolved) throw new Error('Resolve outstanding orders before closing this dining session')
     session.status = 'ended'
     session.endedAt = now
+    for (const request of state.serviceRequests || []) if (request.sessionId === session.id && request.status === 'open') { request.status = 'closed'; request.resolvedAt = now }
+    const booking = (state.reservations || []).find(r => r.sessionId === session.id && r.status === 'arrived')
+    if (booking) { booking.status = 'completed'; booking.completedAt = now }
     const entry = state.queue.find((q) => q.id === session.queueEntryId)
     if (entry) { entry.status = 'completed'; entry.endedAt = now; entry.sessionExpiresAt = now; entry.sessionToken = null }
   }
@@ -416,7 +465,7 @@ export function orderTotals(settings, lines, discount = 0) {
 
 export function createOrder(state, { type, entryId, tableId, items, clientRequestId, note, rewardId }, now) {
   if (clientRequestId) {
-    const dup = state.orders.find((o) => o.clientRequestId === clientRequestId)
+    const dup = state.orders.find((o) => o.clientRequestId === clientRequestId && o.type === type && (type === 'preorder' ? o.queueEntryId === entryId : o.tableId === tableId && state.tables.some(t => t.id === tableId && t.sessionId === o.sessionId)))
     if (dup) return { order: dup, duplicate: true } // double tap / retry → same order
   }
   if (!Array.isArray(items) || !items.length) throw new Error('Your cart is empty')
@@ -427,7 +476,7 @@ export function createOrder(state, { type, entryId, tableId, items, clientReques
   let session = null
   if (type === 'preorder') {
     entry = findEntry(state, entryId)
-    if (!['waiting', 'called', 'seated'].includes(entry.status)) throw new Error('This queue entry is no longer active')
+    if (!['waiting', 'called', 'seated'].includes(entry.status) || (entry.status === 'seated' && !state.sessions.some((s) => s.id === entry.sessionId && s.status === 'active'))) throw new Error('This queue entry is no longer active')
   } else if (type === 'qr') {
     table = findTable(state, tableId)
     session = state.sessions.find((s) => s.id === table.sessionId && s.status === 'active')
@@ -441,7 +490,14 @@ export function createOrder(state, { type, entryId, tableId, items, clientReques
     if (!Number.isInteger(qty) || qty < 1 || qty > 20) throw new Error(`Invalid quantity for ${menu.name}`)
     if (!isOrderable(menu) || (menu.stock != null && menu.stock < qty)) throw new Error(`${menu.name} is not available right now`)
     if (menu.portionsLeft != null && menu.portionsLeft < qty) throw new Error(`Only ${menu.portionsLeft} ${menu.name} left today`)
-    const options = (line.options || []).map((o) => ({ group: o.group, label: o.label, price: Number(o.price) || 0 }))
+    const seenGroups = new Set()
+    const options = (line.options || []).map((o) => {
+      const group = (menu.options || []).find((g) => g.name === o.group)
+      const choice = group?.choices.find((c) => c.label === o.label)
+      if (!choice || seenGroups.has(o.group)) throw new Error('Invalid or duplicate customisation')
+      seenGroups.add(o.group)
+      return { group: group.name, label: choice.label, price: choice.price || 0 }
+    })
     return {
       menu,
       qty,
@@ -451,6 +507,10 @@ export function createOrder(state, { type, entryId, tableId, items, clientReques
     }
   })
   assertInStock(state, lines) // the whole cart together, shared ingredients included
+  for (const { menu } of lines) {
+    const quantity = lines.filter(l => l.menu.id === menu.id).reduce((n,l) => n + l.qty, 0)
+    if (menu.stock != null && quantity > menu.stock) throw new Error(`${menu.name} is not available in that quantity`)
+  }
 
   // Loyalty reward chosen at checkout: the points are only taken when the payment succeeds.
   const customerId = entry?.customerId || session?.customerId || null
@@ -502,7 +562,7 @@ export function createOrder(state, { type, entryId, tableId, items, clientReques
   return { order }
 }
 
-export function payOrder(state, { orderId, mode = 'demo', outcome = 'success', idempotencyKey, providerPaymentId }, now) {
+export function payOrder(state, { orderId, mode = 'demo', outcome = 'success', idempotencyKey, providerPaymentId, amount }, now) {
   const order = findOrder(state, orderId)
   if (order.status === 'cancelled' || ['refund_initiated', 'refunded'].includes(order.paymentStatus)) throw new Error('This order is closed')
 
@@ -516,10 +576,14 @@ export function payOrder(state, { orderId, mode = 'demo', outcome = 'success', i
     return { payment: paid, order, duplicate: true }
   }
 
+  const collected = state.payments.filter(p=>p.orderId===order.id && p.status==='paid').reduce((n,p)=>n+p.amount,0)
+  const remaining = order.total-collected
+  const charge = amount == null ? remaining : Number(amount)
+  if (!Number.isSafeInteger(charge) || charge<=0 || charge>remaining) throw new Error('Invalid payment amount')
   const payment = {
     id: nextId(state, 'payment', 'P', 5),
     orderId: order.id,
-    amount: order.total,
+    amount: charge,
     currency: 'INR',
     mode, // always 'demo' (simulated)
     status: outcome === 'success' ? 'paid' : 'failed',
@@ -546,18 +610,25 @@ export function payOrder(state, { orderId, mode = 'demo', outcome = 'success', i
     }
   }
   assertInStock(state, items.map((i) => ({ menu: state.menu.find((m) => m.id === i.menuItemId), qty: i.qty })))
+  for (const item of items) {
+    const menu = state.menu.find(m => m.id === item.menuItemId)
+    const quantity = items.filter(i => i.menuItemId === item.menuItemId).reduce((n,i) => n + i.qty, 0)
+    if (menu.stock != null && quantity > menu.stock) throw new Error(`${menu.name} is not available in that quantity`)
+  }
   const rewardCustomer = order.rewardPoints ? state.customers.find((c) => c.id === order.customerId) : null
   if (order.rewardPoints && (!rewardCustomer || account(rewardCustomer).points < order.rewardPoints)) throw new Error('Your points balance changed. Please remove the reward and try again.')
   let entry = null
   if (order.type === 'preorder') {
     entry = findEntry(state, order.queueEntryId)
-    if (!['waiting', 'called', 'seated'].includes(entry.status)) throw new Error('Your queue entry is no longer active')
+    if (!['waiting', 'called', 'seated'].includes(entry.status) || (entry.status === 'seated' && !state.sessions.some(s => s.id === entry.sessionId && s.status === 'active'))) throw new Error('Your queue entry is no longer active')
   } else {
     const table = findTable(state, order.tableId)
     if (!table.sessionId || table.sessionId !== order.sessionId) throw new Error('Your table session has ended')
   }
 
   state.payments.push(payment)
+  if (charge < remaining) { order.amountCollected = collected+charge; return {payment,order,remaining:remaining-charge,partial:true} }
+  order.amountCollected = order.total
   order.paymentStatus = 'paid'
   order.paymentMode = mode
   order.paidAt = now
@@ -570,8 +641,10 @@ export function payOrder(state, { orderId, mode = 'demo', outcome = 'success', i
       if (menu.stock <= 0) menu.available = false
     }
     item.status = 'queued'
+    item.inventoryStatus = 'reserved'
+    item.recipeSnapshot = structuredClone(menu.recipe || [])
   })
-  applyOrderItems(state, items, -1, now, order.id, 'sale') // raw materials are used up the moment the order is paid
+  applyOrderItems(state, items, -1, now, order.id, 'reservation') // raw materials are used up the moment the order is paid
   settleLoyalty(state, order, now)
 
   // Kitchen tasks: pre-orders are SCHEDULED for later, table orders go straight to the kitchen.
@@ -622,6 +695,7 @@ export function cancelOrderItem(state, { orderItemId }, now) {
   if (!item) throw new Error('Item not found')
   const order = findOrder(state, item.orderId)
   const task = state.tasks.find((t) => t.orderItemId === item.id)
+  if (item.status === 'cancelled') return { order }
   if (order.paymentStatus === 'paid' && task && !['scheduled', 'received'].includes(task.status)) {
     throw new Error('The kitchen has already started this dish')
   }
@@ -630,10 +704,11 @@ export function cancelOrderItem(state, { orderItemId }, now) {
   if (task) task.status = 'cancelled'
   if (order.paymentStatus === 'paid') {
     item.refunded = true
-    refundItem(state, order, item.unitPrice * item.qty)
+    refundItem(state, order, item.unitPrice * item.qty, now)
     const menu = state.menu.find((m) => m.id === item.menuItemId)
     if (menu && menu.stock != null) menu.stock += item.qty
-    applyOrderItems(state, [item], +1, now, order.id, 'cancelled') // nothing was cooked: ingredients go back
+    applyOrderItems(state, [item], +1, now, order.id, 'reservation_release')
+    item.inventoryStatus = 'released'
   }
   syncOrderStatus(state, order.id, now)
   const stillLive = state.orderItems.some((i) => i.orderId === order.id && i.status !== 'cancelled')
@@ -668,7 +743,11 @@ export function setTaskStatus(state, { taskId, status }, now) {
   if (status === 'preparing') {
     if (task.status === 'scheduled') task.override = true // started early by kitchen staff
     task.startedAt = now
-    if (item) item.startedAt = now // kept so the prep-time model knows when the dish was cooked
+    if (item) {
+      item.startedAt = now
+      item.inventoryStatus = 'consumed'
+      item.inventoryConsumedAt = now
+    }
   }
   if (status === 'ready') {
     task.readyAt = now
@@ -684,10 +763,19 @@ export function setTaskStatus(state, { taskId, status }, now) {
     if (!order.firstServedAt) order.firstServedAt = now
   }
   if (status === 'cancelled' && item) {
+    if (order.paymentStatus === 'paid' && !item.refunded && ['scheduled', 'received'].includes(task.status)) {
+      const menu = state.menu.find((m) => m.id === item.menuItemId)
+      if (menu && menu.stock != null) menu.stock += item.qty
+      applyOrderItems(state, [item], +1, now, order.id, 'reservation_release')
+      item.inventoryStatus = 'released'
+    } else if (item.inventoryStatus === 'consumed') {
+      item.inventoryStatus = 'wasted'
+      item.wastedAt = now
+    }
     item.status = 'cancelled'
     if (order.paymentStatus === 'paid' && !item.refunded) {
       item.refunded = true
-      refundItem(state, order, item.unitPrice * item.qty)
+      refundItem(state, order, item.unitPrice * item.qty, now)
     }
   }
   task.status = status
@@ -850,6 +938,7 @@ export function upsertTable(state, { table }, now) {
 export function deleteTable(state, { id }, now) {
   const t = findTable(state, id)
   if (t.status !== 'available') throw new Error('Only an available table can be removed')
+  if ((state.reservations || []).some(r => r.tableId === id && ['confirmed','arrived'].includes(r.status))) throw new Error('Cancel active reservations before removing this table')
   state.tables = state.tables.filter((x) => x.id !== id)
   return {}
 }
@@ -893,6 +982,10 @@ export function housekeeping(state, now) {
     }
   }
   setPrepModel(state.settings.useAiTimings === false ? null : state.ml || null)
+
+  for (const r of state.reservations || []) {
+    if (r.status === 'confirmed' && now > r.startsAt + 15 * MIN) { r.status = 'no_show'; r.noShowAt = now; changed = true }
+  }
 
   // Cleaning finished → table available again.
   state.tables.forEach((t) => {
@@ -944,7 +1037,134 @@ export function housekeeping(state, now) {
   return changed
 }
 
+// Staff-managed advance bookings, with explicit table and time window.
+export function createReservation(state, { phone, name, partySize, tableId, startsAt, durationMinutes = 90 }, now) {
+  const table = findTable(state, tableId)
+  const party = Number(partySize), start = Number(startsAt), duration = Number(durationMinutes)
+  if (!isValidPhone(phone)) throw new Error('Enter a valid mobile number')
+  if (!Number.isInteger(party) || party < 1 || party > table.capacity) throw new Error('Party exceeds table capacity')
+  if (!Number.isFinite(start) || start < now || start > now + 90 * 1440 * MIN) throw new Error('Choose a future time within 90 days')
+  if (!Number.isInteger(duration) || duration < 30 || duration > 240) throw new Error('Duration must be 30–240 minutes')
+  const end = start + duration * MIN
+  const reservations = state.reservations ||= []
+  if (reservations.some(r => r.tableId === tableId && ['confirmed','arrived'].includes(r.status) && r.startsAt < end && start < r.endsAt)) throw new Error('Table already booked for this time')
+  const reservation = { id: nextId(state, 'reservation', 'R', 5), phone: normalizePhone(phone), name: cleanText(name, 40), partySize: party, tableId, startsAt: start, endsAt: end, status: 'confirmed', createdAt: now }
+  reservations.push(reservation)
+  return { reservation }
+}
+export function cancelReservation(state, { reservationId }, now) {
+  const reservation = (state.reservations || []).find(r => r.id === reservationId)
+  if (!reservation || reservation.status !== 'confirmed') throw new Error('Only confirmed reservations can be cancelled')
+  reservation.status = 'cancelled'
+  reservation.cancelledAt = now
+  return { reservation }
+}
+
+export function checkInReservation(state, { reservationId }, now) {
+  const r = (state.reservations || []).find(x => x.id === reservationId)
+  if (!r || r.status !== 'confirmed') throw new Error('Reservation is not confirmed')
+  if (now < r.startsAt - 15 * MIN || now > r.startsAt + 15 * MIN) throw new Error('Check in within 15 minutes of reservation time')
+  const table = findTable(state, r.tableId)
+  if (table.status !== 'available') throw new Error('Reserved table is not yet available')
+  // Suppress automatic allocation while registering this guest; explicitly allocate the booked table.
+  const joined = joinQueue(state, { phone: r.phone, name: r.name, partySize: r.partySize, source: 'reservation', reservationId: r.id }, now)
+  joined.entry.reservationId = r.id
+  allocateTable(state, { entryId: joined.entry.id, tableId: r.tableId }, now)
+  const seated = seatEntry(state, { entryId: joined.entry.id }, now)
+  r.status = 'arrived'
+  r.arrivedAt = now
+  r.sessionId = seated.session.id
+  return { reservation: r, entry: joined.entry, ...seated }
+}
+
+export function assignWaiter(state, { tableId, waiterName }, now) {
+  const table = findTable(state, tableId)
+  const session = state.sessions.find(s => s.id === table.sessionId && s.status === 'active')
+  if (!session) throw new Error('Seat guests before assigning a waiter')
+  const name = cleanText(waiterName, 40)
+  if (!name) throw new Error('Enter a waiter name')
+  const waiter = (state.waiters || []).find(w => w.name === name)
+  if (waiter && !waiter.available) throw new Error('Waiter is off duty')
+  session.waiterId = waiter?.id || null
+  session.waiterName = name
+  session.waiterAssignedAt = now
+  return { session }
+}
+
+export function saveWaiter(state, { waiterId, name, available = true }, now) {
+  const roster = state.waiters ||= []
+  const label = cleanText(name, 40)
+  if (!label) throw new Error('Enter a waiter name')
+  const existing = waiterId ? roster.find(w => w.id === waiterId) : null
+  if (waiterId && !existing) throw new Error('Waiter not found')
+  if (roster.some(w => w.id !== waiterId && w.name.toLowerCase() === label.toLowerCase())) throw new Error('Waiter already exists')
+  const waiter = existing || { id: nextId(state, 'waiter', 'W', 4), createdAt: now }
+  Object.assign(waiter, { name: label, available: available === true })
+  if (!existing) roster.push(waiter)
+  return { waiter }
+}
+export function autoAssignWaiter(state, { tableId }, now) {
+  const roster = (state.waiters || []).filter(w => w.available)
+  const load = w => state.sessions.filter(s => s.status === 'active' && (s.waiterId === w.id || (!s.waiterId && s.waiterName === w.name))).reduce((n,s) => n + s.partySize, 0)
+  roster.sort((a,b) => load(a)-load(b) || a.id.localeCompare(b.id))
+  if (!roster.length) throw new Error('No available waiters')
+  return assignWaiter(state, { tableId, waiterName: roster[0].name }, now)
+}
+
+export function requestService(state, { tableId, kind }, now) {
+  const table = findTable(state, tableId)
+  const session = state.sessions.find(s => s.id === table.sessionId && s.status === 'active')
+  if (!session) throw new Error('No active dining session')
+  if (!['water','assistance','bill'].includes(kind)) throw new Error('Invalid service request')
+  const requests = state.serviceRequests ||= []
+  const existing = requests.find(r => r.sessionId === session.id && r.kind === kind && r.status === 'open')
+  if (existing) return { request: existing }
+  const request = { id: nextId(state,'serviceRequest','SR',5), sessionId:session.id, tableId:table.id, kind, status:'open', createdAt:now }
+  requests.push(request)
+  return { request }
+}
+export function resolveService(state, { requestId }, now) {
+  const request = (state.serviceRequests || []).find(r => r.id === requestId)
+  if (!request || request.status !== 'open') throw new Error('No open service request')
+  request.status = 'resolved'
+  request.resolvedAt = now
+  return { request }
+}
+
+export function diningBill(state, { tableId }) {
+  const table = findTable(state, tableId)
+  const session = state.sessions.find(s => s.id === table.sessionId && s.status === 'active')
+  if (!session) throw new Error('No active dining session')
+  const orders = state.orders.filter(o => o.sessionId === session.id)
+  const lines = orders.map(o => ({ orderId:o.id, orderNo:o.orderNo, total:o.total, refunded:o.refundedAmount || 0, paymentStatus:o.paymentStatus, status:o.status }))
+  const partial = orders.filter(o=>o.paymentStatus==='pending').reduce((n,o)=>n+(o.amountCollected||0),0)
+  const paid = partial + lines.filter(o => ['paid','refunded','partially_refunded','refund_initiated'].includes(o.paymentStatus)).reduce((n,o) => n + Math.max(0,o.total-o.refunded),0)
+  const pending = lines.filter(o => o.paymentStatus === 'pending' && o.status !== 'cancelled').reduce((n,o) => n+o.total,0)-partial
+  return { bill:{ sessionId:session.id, tableId, lines, paid, pending, total:paid+pending } }
+}
+
+export function submitFeedback(state,{tableId,rating,comment},now) {
+  const table = findTable(state,tableId)
+  const session = state.sessions.find(s=>s.id===table.sessionId && s.status==='active')
+  if (!session) throw new Error('No active dining session')
+  if (!Number.isInteger(rating) || rating<1 || rating>5) throw new Error('Rating must be 1–5')
+  const feedback = state.feedback ||= []
+  if (feedback.some(f=>f.sessionId===session.id)) throw new Error('Feedback already submitted')
+  const record={id:nextId(state,'feedback','FB',5),sessionId:session.id,rating,comment:cleanText(comment||'',500),createdAt:now,status:rating<=2?'review':'closed'}
+  feedback.push(record)
+  return {feedback:record}
+}
 export const ACTIONS = {
+  submitFeedback,
+  diningBill,
+  requestService,
+  resolveService,
+  saveWaiter,
+  autoAssignWaiter,
+  assignWaiter,
+  checkInReservation,
+  createReservation,
+  cancelReservation,
   joinQueue,
   cancelEntry,
   updateEntry,
