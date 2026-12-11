@@ -1066,7 +1066,19 @@ export function checkInReservation(state, { reservationId }, now) {
   return { reservation: r, entry: joined.entry, ...seated }
 }
 
+export function assignWaiter(state, { tableId, waiterName }, now) {
+  const table = findTable(state, tableId)
+  const session = state.sessions.find(s => s.id === table.sessionId && s.status === 'active')
+  if (!session) throw new Error('Seat guests before assigning a waiter')
+  const name = cleanText(waiterName, 40)
+  if (!name) throw new Error('Enter a waiter name')
+  session.waiterName = name
+  session.waiterAssignedAt = now
+  return { session }
+}
+
 export const ACTIONS = {
+  assignWaiter,
   checkInReservation,
   createReservation,
   cancelReservation,
