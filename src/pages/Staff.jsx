@@ -168,6 +168,7 @@ function StaffInner() {
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       {t.status === 'available' && sug && <button className="btn-primary !px-2.5 !py-1 text-xs" onClick={() => run('allocateTable', { entryId: sug.entry.id, tableId: t.id }, `${t.id} allocated to ${sug.entry.id}`)}>Allocate</button>}
                       {t.status === 'available' && <button className="btn-ghost !px-2.5 !py-1 text-xs" onClick={() => setWalkIn(t)}>Seat walk-in</button>}
+                      {t.status === 'occupied' && <button className="btn-ghost !px-2.5 !py-1 text-xs" onClick={() => { const name = prompt('Assign waiter', session?.waiterName || ''); if (name?.trim()) run('assignWaiter', { tableId: t.id, waiterName: name }, 'Waiter assigned') }}>{session?.waiterName ? `Waiter: ${session.waiterName}` : 'Assign waiter'}</button>}
                       {t.status === 'occupied' && <button className="btn-ghost !px-2.5 !py-1 text-xs" onClick={() => run('endSession', { tableId: t.id }, `${t.id} is now being cleaned`)}>Guests left</button>}
                       {t.status === 'cleaning' && <button className="btn-ghost !px-2.5 !py-1 text-xs" onClick={() => run('setTableStatus', { tableId: t.id, status: 'available' }, `${t.id} available`)}>Mark clean</button>}
                     </div>
