@@ -364,7 +364,17 @@ throws('overlapping reservation rejected', () => ACTIONS.createReservation(booki
 throws('early check-in rejected', () => ACTIONS.checkInReservation(bookingState, { reservationId: booking.id }, NOW), '15 minutes')
 const arrival = ACTIONS.checkInReservation(bookingState, { reservationId: booking.id }, booking.startsAt)
 check('reservation check-in creates personal QR and booked session', arrival.entry.sessionToken && arrival.session.tableId === bookingTable.id && booking.status === 'arrived')
+const waiter = ACTIONS.saveWaiter(bookingState,{name:'Test waiter'},NOW).waiter
+ACTIONS.autoAssignWaiter(bookingState,{tableId:bookingTable.id},NOW)
+check('auto assignment records stable waiter ID', arrival.session.waiterId === waiter.id)
+const req = ACTIONS.requestService(bookingState,{tableId:bookingTable.id,kind:'water'},NOW).request
+check('duplicate service request is idempotent', ACTIONS.requestService(bookingState,{tableId:bookingTable.id,kind:'water'},NOW).request.id === req.id)
+ACTIONS.resolveService(bookingState,{requestId:req.id},NOW)
+check('service request resolved',req.status === 'resolved')
+const billReq = ACTIONS.requestService(bookingState,{tableId:bookingTable.id,kind:'bill'},NOW).request
+check('empty dining bill reconciles', ACTIONS.diningBill(bookingState,{tableId:bookingTable.id}).bill.total === 0)
 ACTIONS.endSession(bookingState, { tableId: bookingTable.id }, booking.startsAt + 60 * MIN)
+check('departure closes outstanding service requests',billReq.status === 'closed')
 check('reservation completes with dining session', booking.status === 'completed')
 
 console.log(`\n${passed} passed, ${failed} failed`)
