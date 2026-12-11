@@ -22,6 +22,7 @@ function StaffInner() {
   const [msg, setMsg] = useState({ tone: '', text: '' })
   const [showAdd, setShowAdd] = useState(false)
   const [showReservations, setShowReservations] = useState(false)
+  const [showWaiters, setShowWaiters] = useState(false)
   const [qr, setQr] = useState(null)
   const [showSms, setShowSms] = useState(false)
   const [editing, setEditing] = useState(null)
@@ -52,6 +53,7 @@ function StaffInner() {
       title="Queue & tables"
       actions={
         <>
+          <button className="btn-ghost !py-2 text-xs" onClick={() => setShowWaiters(true)}>Waiters</button>
           <button className="btn-ghost !py-2 text-xs" onClick={() => setShowReservations(true)}>Reservations</button>
           <button className="btn-ghost !py-2 text-xs" onClick={() => setShowSms(true)}><MessageSquare size={14} /> Activity log</button>
           <button className="btn-primary !py-2 text-xs" onClick={() => setShowAdd(true)}><UserPlus size={14} /> Add customer</button>
@@ -168,6 +170,7 @@ function StaffInner() {
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       {t.status === 'available' && sug && <button className="btn-primary !px-2.5 !py-1 text-xs" onClick={() => run('allocateTable', { entryId: sug.entry.id, tableId: t.id }, `${t.id} allocated to ${sug.entry.id}`)}>Allocate</button>}
                       {t.status === 'available' && <button className="btn-ghost !px-2.5 !py-1 text-xs" onClick={() => setWalkIn(t)}>Seat walk-in</button>}
+                      {t.status === 'occupied' && <button className="btn-ghost !px-2.5 !py-1 text-xs" onClick={() => run('autoAssignWaiter', { tableId:t.id }, 'Waiter assigned')}>Auto assign</button>}
                       {t.status === 'occupied' && <button className="btn-ghost !px-2.5 !py-1 text-xs" onClick={() => { const name = prompt('Assign waiter', session?.waiterName || ''); if (name?.trim()) run('assignWaiter', { tableId: t.id, waiterName: name }, 'Waiter assigned') }}>{session?.waiterName ? `Waiter: ${session.waiterName}` : 'Assign waiter'}</button>}
                       {t.status === 'occupied' && <button className="btn-ghost !px-2.5 !py-1 text-xs" onClick={() => run('endSession', { tableId: t.id }, `${t.id} is now being cleaned`)}>Guests left</button>}
                       {t.status === 'cleaning' && <button className="btn-ghost !px-2.5 !py-1 text-xs" onClick={() => run('setTableStatus', { tableId: t.id, status: 'available' }, `${t.id} available`)}>Mark clean</button>}
@@ -180,6 +183,7 @@ function StaffInner() {
         </div>
       </div>
 
+      {showWaiters && <Modal title="Waiter roster" onClose={() => setShowWaiters(false)}><button className="btn-primary" onClick={() => { const name = prompt('Waiter name'); if (name?.trim()) run('saveWaiter', { name }, 'Waiter added') }}>Add waiter</button>{(state.waiters || []).map(w => <div key={w.id} className="card mt-2 p-3 flex justify-between items-center"><span>{w.name} · {state.sessions.filter(s => s.status === 'active' && s.waiterName === w.name).reduce((n,s) => n+s.partySize,0)} guests</span><button className="btn-ghost" onClick={() => run('saveWaiter', { waiterId:w.id, name:w.name, available:!w.available }, 'Availability updated')}>{w.available ? 'Available' : 'Off duty'}</button></div>)}</Modal>}
       {showReservations && <Reservations onClose={() => setShowReservations(false)} onQr={(entry) => { setShowReservations(false); setQr({ id: entry.id, secret: entry.sessionToken, expiresAt: entry.sessionExpiresAt }) }} />}
       {showAdd && <AddCustomer onClose={() => setShowAdd(false)} onDone={(r) => { setShowAdd(false); if (r.entry?.sessionToken) setQr({ id: r.entry.id, secret: r.entry.sessionToken, expiresAt: r.entry.sessionExpiresAt }); setMsg({ tone: 'good', text: r.seatedImmediately ? `${r.entry.id} was seated straight away at ${r.table.id}` : `Added ${r.entry.id} to the queue` }) }} />}
       {editing && <EditEntry entry={editing} onClose={() => setEditing(null)} run={run} />}
