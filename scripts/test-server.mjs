@@ -321,8 +321,20 @@ console.log('\nLogin throttling and limits')
 let last
 for (let i = 0; i < 12; i++) last = await api('POST', '/api/login', { username: 'staff', pin: 'bad' + i })
 ok('repeated bad logins are throttled', last.status === 429)
+const forged = await fetch(BASE + '/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '203.0.113.99' }, body: JSON.stringify({ username: 'staff', pin: 'bad-x' }) })
+ok('a made-up X-Forwarded-For header does not get round the limit', forged.status === 429)
 const big = await fetch(BASE + '/api/act', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: 'x'.repeat(1_100_000) }).catch(() => ({ status: 413 }))
 ok('oversized request refused', big.status === 413 || big.status === 400)
+
+console.log('\nBehind a hosting proxy (Render)')
+await stop()
+await start({ TRUSTED_PROXY_HOPS: '1' })
+const joinFrom = async (forwardedFor, n) => (await fetch(BASE + '/api/act', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': forwardedFor }, body: JSON.stringify({ name: 'joinQueue', args: { phone: '97' + String(10000000 + n), partySize: 2, name: 'Proxy Test ' + n } }) })).status
+const fromA = []
+for (let i = 0; i < 16; i++) fromA.push(await joinFrom('198.51.100.1, 203.0.113.7', i))
+ok('one phone is limited to 15 sign-ups a minute', fromA.slice(0, 15).every((s) => s === 200) && fromA[15] === 429, fromA.join(','))
+ok('another phone behind the same proxy can still sign up', (await joinFrom('198.51.100.1, 203.0.113.8', 50)) === 200)
+ok('changing the forgeable left part does not help the limited phone', (await joinFrom('192.0.2.44, 203.0.113.7', 51)) === 429)
 
 await stop()
 hook.close()

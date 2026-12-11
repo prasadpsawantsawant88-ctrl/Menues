@@ -297,6 +297,18 @@ function roleOf(req) {
   return l.role
 }
 
+// The visitor's address, for rate limits. Behind a hosting proxy every connection comes from the proxy itself, so the
+// real visitor is the entry the proxy appended to X-Forwarded-For (counting TRUSTED_PROXY_HOPS from the right; entries
+// further left were written by the visitor and can be forged). Render sets RENDER=true and appends one entry, so the
+// default there is 1. Elsewhere the default is 0: the header is ignored and the connection address is used.
+const PROXY_HOPS = Math.max(0, Math.min(5, Number(env.TRUSTED_PROXY_HOPS ?? (env.RENDER ? 1 : 0)) || 0))
+function clientIp(req) {
+  const direct = req.socket.remoteAddress || 'unknown'
+  if (!PROXY_HOPS) return direct
+  const chain = String(req.headers['x-forwarded-for'] || '').split(',').map((s) => s.trim()).filter(Boolean)
+  return chain[chain.length - PROXY_HOPS] || direct
+}
+
 // Sliding-window rate limiter keyed by caller (e.g. 'login:<ip>'). Returns true when the caller is over the limit.
 const hits = new Map()
 function limited(key, max, windowMs) {
@@ -391,7 +403,7 @@ function resolvedBaseUrl() {
 // ───────────────────────── API ─────────────────────────
 
 async function handleApi(req, res, pathname) {
-  const ip = req.socket.remoteAddress || 'unknown'
+  const ip = clientIp(req)
   const role = roleOf(req)
 
   if (req.method === 'GET' && pathname === '/api/health') return sendJson(res, 200, { ok: true, rev: state.meta.rev })

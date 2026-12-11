@@ -14,6 +14,7 @@ All settings are optional. Put them in `.env` (the launchers create it from [`.e
 | `ALERT_WEBHOOK_KEY` | none | Secret sent with every alert in `X-Menues-Key` (24+ characters) |
 | `INTEGRATION_API_KEY` | none | Secret a tool must send to read the daily KPI feed; unset = feed off (24+ characters) |
 | `MENUES_TIME_ZONE` | `Asia/Kolkata` | Calendar day used by the daily KPI feed |
+| `TRUSTED_PROXY_HOPS` | `1` on Render, else `0` | How many proxies in front of the server to trust when reading the visitor's address from `X-Forwarded-For` (used for rate limits). Leave unset on Render |
 | `MENUES_SPLIT_PAYMENTS` | `false` | Allows paying one order in several goes. Unfinished and not shown in any screen; leave off |
 | `DATA_DIR` | `./data` | Where `demo-db.json`, `admin-secret.txt`, `dineflow.pid` and `server.log` live |
 | `CLOUDFLARED_BIN` | auto | Path to your own `cloudflared` program for `START_ONLINE` (otherwise the PATH, then an automatic download) |
