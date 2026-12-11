@@ -350,7 +350,13 @@ txEntry.status = 'completed'
 throws('completed visit cannot renew QR', () => txAct('renewSession', { entryId: txEntry.id }), 'active visits')
 
 const bookingState = createSeedState(NOW, '')
-const bookingTable = bookingState.tables.find(t => t.status === 'available' && t.capacity >= 2)
+const bookingTable = bookingState.tables.find(t => t.capacity >= 2)
+// Isolate the reservation fixture from seeded live dining activity.
+bookingTable.status = 'available'
+bookingTable.sessionId = null
+bookingTable.heldFor = null
+bookingState.queue = []
+bookingState.sessions = []
 const bookingArgs = { phone: '9876543218', name: 'Test guest', partySize: 2, tableId: bookingTable.id, startsAt: NOW + 60 * MIN }
 const booking = ACTIONS.createReservation(bookingState, bookingArgs, NOW).reservation
 check('reservation confirmed', booking.status === 'confirmed')
