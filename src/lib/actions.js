@@ -388,6 +388,8 @@ export function endSession(state, { tableId }, now) {
   if (table.status !== 'occupied') throw new Error('Table is not occupied')
   const session = state.sessions.find((s) => s.id === table.sessionId)
   if (session) {
+    const unresolved = state.orders.some((o) => o.sessionId === session.id && !['served', 'cancelled'].includes(o.status))
+    if (unresolved) throw new Error('Resolve outstanding orders before closing this dining session')
     session.status = 'ended'
     session.endedAt = now
     const entry = state.queue.find((q) => q.id === session.queueEntryId)
