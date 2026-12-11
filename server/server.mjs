@@ -163,7 +163,7 @@ function view(role) {
   const { kioskPin, ...settings } = state.settings // only the admin ever receives the kiosk PIN
   // Stock levels, supplier prices, recipes and loyalty balances are for the admin only. Dishes keep "portionsLeft" so sold-out shows.
   const { ingredients, stockLog, loyaltyLog, ...rest0 } = base
-  const slim = { ...rest0, menu: base.menu.map(({ recipe, ...m }) => m) }
+  const slim = { ...rest0, menu: base.menu.map(({ recipe, ...m }) => m), orderItems: base.orderItems.map(({ recipeSnapshot, ...item }) => item) }
   if (role === 'staff') return { ...slim, settings, customers: [] } // staff see phones (masked on screen) and personal links
   // kitchen and the public never receive phone numbers, personal-link secrets or payment records
   return {
@@ -217,10 +217,19 @@ function authorize(role, name, args) {
   if (name === 'myLoyalty') return state.queue.some((q) => ownsEntry(q, args.session, now)) ? null : { status: 403, error: 'Open your personal link to see your rewards' }
   if (name === 'ackCall' || name === 'cancelEntry') return needsOwner(args.entryId)
   if (name === 'createOrder' && args.type === 'preorder') return needsOwner(args.entryId)
+  if (PUBLIC_DEPLOYMENT && name === 'createOrder' && args.type !== 'preorder') {
+    const table = state.tables.find(t => t.id === args.tableId)
+    const visit = state.sessions.find(s => s.id === table?.sessionId && s.status === 'active')
+    return needsOwner(visit?.queueEntryId)
+  }
   if (name === 'payOrder' || name === 'cancelOrderItem') {
     const orderId = name === 'payOrder' ? args.orderId : state.orderItems.find((i) => i.id === args.orderItemId)?.orderId
     const order = state.orders.find((o) => o.id === orderId)
     if (order?.type === 'preorder') return needsOwner(order.queueEntryId)
+    if (PUBLIC_DEPLOYMENT) {
+      const visit = state.sessions.find(s => s.id === order?.sessionId && s.status === 'active')
+      return needsOwner(visit?.queueEntryId)
+    }
   }
   if (name === 'seatWalkIn' && (PUBLIC_DEPLOYMENT || !state.settings.demoShortcuts)) return { status: 403, error: 'Ask the host to seat you' }
   return null
@@ -256,7 +265,7 @@ const LOGIN_TTL = 12 * 3600 * 1000
 
 function cookieOf(req, key) {
   const m = (req.headers.cookie || '').split(';').map((c) => c.trim()).find((c) => c.startsWith(key + '='))
-  return m ? decodeURIComponent(m.slice(key.length + 1)) : null
+  try { return m ? decodeURIComponent(m.slice(key.length + 1)) : null } catch { return null }
 }
 function roleOf(req) {
   const t = cookieOf(req, 'dfauth')
