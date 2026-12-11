@@ -326,5 +326,20 @@ act('saveFloorPlan', { tables: [...moved, { id: 'T12', capacity: 4, zone: 'Indoo
 check('new table and new zone added', state.tables.some((x) => x.id === 'T12') && state.layout.zones.some((z) => z.name === 'Terrace'))
 check('guests can choose the new zone', act('joinQueue', { phone: '9123456781', partySize: 2, preference: 'Terrace' }, tt + 9 * MIN).entry.preference === 'Terrace')
 
+console.log('\nTransaction integrity regressions')
+const tx = createSeedState(NOW, '')
+const txAct = (name, args) => ACTIONS[name](tx, args, NOW)
+const txEntry = txAct('joinQueue', { phone: '9876501234', partySize: 2 }).entry
+const coffee = tx.menu.find(m => m.name === 'Cold Coffee')
+const txOrder = txAct('createOrder', { type: 'preorder', entryId: txEntry.id, items: [{ menuItemId: coffee.id, qty: 1, options: [{ group: 'Add-on', label: 'Scoop of ice cream', price: -999 }] }] }).order
+check('client customisation price ignored', txOrder.subtotal === coffee.price + 40)
+throws('unknown customisation rejected', () => txAct('createOrder', { type: 'preorder', entryId: txEntry.id, items: [{ menuItemId: coffee.id, qty: 1, options: [{ group: 'Add-on', label: 'Unknown', price: 0 }] }] }), 'customisation')
+txAct('payOrder', { orderId: txOrder.id, idempotencyKey: 'tx-regression' })
+const txItem = tx.orderItems.find(i => i.orderId === txOrder.id)
+tx.settings.gstPercent = 18
+txAct('cancelOrderItem', { orderItemId: txItem.id })
+check('refund uses original total despite GST change', txOrder.refundedAmount === txOrder.total)
+throws('cancelled order cannot be paid again', () => txAct('payOrder', { orderId: txOrder.id }), 'closed')
+
 console.log(`\n${passed} passed, ${failed} failed`)
 process.exit(failed ? 1 : 0)
