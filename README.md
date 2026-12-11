@@ -64,6 +64,7 @@ PHONE KIOSK:     http://192.168.1.20:5173/kiosk
 | [Configuration](docs/configuration.md) | Environment variables, settings, `data/` folder, npm scripts |
 | [Architecture overview](docs/architecture-overview.md) | Code-level map, request flow, security notes, known limitations |
 | [Power Automate integration](docs/integrations/power-automate.md) | Webhook alerts |
+| [Alerts and the daily KPI feed](docs/integrations/alerts-and-kpis.md) | Alert events, keys and retries; the KPI feed for n8n |
 | [Glossary](GLOSSARY.md) | Domain terms as used in the code |
 | [Decision records](docs/adr/README.md) | Why the system is built the way it is |
 | [Product requirements (PRD)](docs/prd.html) | Business case and requirements |

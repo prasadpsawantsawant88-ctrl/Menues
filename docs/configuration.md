@@ -10,7 +10,11 @@ All settings are optional. Put them in `.env` (the launchers create it from [`.e
 | `HOST` | `0.0.0.0` | Interface to listen on (0.0.0.0 = reachable from phones) |
 | `PUBLIC_BASE_URL` | auto (Wi-Fi address) | Address printed in QR codes. Set for an https tunnel or hosted site. Admin, Kitchen & settings, *Public base URL* overrides it. |
 | `STAFF_PIN` / `KITCHEN_PIN` / `ADMIN_PIN` | 1111 / 2222 / 9999 | Sign-in PINs (usernames `staff`, `kitchen`, `admin`) |
-| `POWER_AUTOMATE_WEBHOOK_URL` | none | Enables alert webhooks ([Power Automate](integrations/power-automate.md)) |
+| `ALERT_WEBHOOK_URL` | none | Enables alert webhooks to n8n or Power Automate ([alerts and KPI feed](integrations/alerts-and-kpis.md)). The old name `POWER_AUTOMATE_WEBHOOK_URL` still works. |
+| `ALERT_WEBHOOK_KEY` | none | Secret sent with every alert in `X-Menues-Key` (24+ characters) |
+| `INTEGRATION_API_KEY` | none | Secret a tool must send to read the daily KPI feed; unset = feed off (24+ characters) |
+| `MENUES_TIME_ZONE` | `Asia/Kolkata` | Calendar day used by the daily KPI feed |
+| `MENUES_SPLIT_PAYMENTS` | `false` | Allows paying one order in several goes. Unfinished and not shown in any screen; leave off |
 | `DATA_DIR` | `./data` | Where `demo-db.json`, `admin-secret.txt`, `dineflow.pid` and `server.log` live |
 | `CLOUDFLARED_BIN` | auto | Path to your own `cloudflared` program for `START_ONLINE` (otherwise the PATH, then an automatic download) |
 | `NO_BROWSER` | none | Set to `1` so the launchers do not open a browser |
