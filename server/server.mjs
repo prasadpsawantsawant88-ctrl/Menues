@@ -442,7 +442,8 @@ async function handleApi(req, res, pathname) {
     try {
       if (name === 'myLoyalty') return sendJson(res, 200, { ok: true, rev: state.meta.rev, ...ACTIONS[name](state, safeArgs, Date.now()) }) // read-only: no new revision
       const result = await commit((draft, now) => {
-        const deniedNow = authorize(roleOf(req), name, args)
+        if (roleOf(req) !== role) throw new Error('Authentication changed; retry the request')
+        const deniedNow = authorize(role, name, args)
         if (deniedNow) throw new Error(deniedNow.error)
         return ACTIONS[name](draft, safeArgs, now)
       })
