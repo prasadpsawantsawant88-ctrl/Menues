@@ -1,0 +1,1217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DineFlow: product requirements and transformation case</title>
+<style>
+:root{
+  --paper:#fafbfa; --ink:#14262b; --ink2:#46595e; --rule:#cfdadb; --wash:#eef3f3;
+  --teal:#0b6e6e; --tealw:#dcefee; --amber:#8a5200; --amberw:#fff0cf; --rose:#9d2446; --rosew:#fbe4ea;
+  --code:#e6ecee; --gold:#e0a526;
+  --serif:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;
+  --sans:"Avenir Next","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+html{scroll-padding-top:1rem;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+body{margin:0;background:var(--paper);color:var(--ink);font:16.5px/1.68 var(--serif)}
+a{color:var(--teal)}
+a:focus-visible,summary:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.layout{display:grid;grid-template-columns:268px minmax(0,1fr);max-width:1260px;margin:0 auto}
+nav.toc{position:sticky;top:0;align-self:start;height:100vh;overflow:auto;padding:1.4rem 1rem 2rem 1.3rem;border-right:1px solid var(--rule);font:13.5px/1.35 var(--sans)}
+nav.toc .brand{font:700 15px/1.2 var(--sans);margin:0 0 .2rem}
+nav.toc .sub{color:var(--ink2);margin:0 0 1rem;font-size:12.5px}
+nav.toc ol{list-style:none;margin:0;padding:0}
+nav.toc li{margin:0}
+nav.toc a{display:block;padding:.28rem .5rem;margin:0 -.5rem;color:var(--ink);text-decoration:none;border-radius:3px}
+nav.toc a:hover{background:var(--wash)}
+nav.toc a span.n{display:inline-block;width:1.7rem;color:var(--teal);font-weight:700}
+nav.toc li.sub2 a{padding-left:2.2rem;color:var(--ink2);font-size:12.5px}
+nav.toc .other{margin-top:1rem;padding-top:.8rem;border-top:1px solid var(--rule)}
+main{padding:2.2rem 2.6rem 5rem;min-width:0}
+main>section,main>header,main>div.wrapper{max-width:900px}
+h1,h2,h3,h4{font-family:var(--serif);line-height:1.2;margin:0}
+h2{font-size:1.9rem;letter-spacing:-.01em}
+h3{font-size:1.28rem;margin:2.1rem 0 .6rem}
+h4{font:700 1rem var(--sans);margin:1.4rem 0 .4rem}
+p,ul,ol,dl{margin:.7rem 0;max-width:70ch}
+li{margin:.25rem 0}
+code{font:.86em var(--mono);background:var(--code);padding:.08em .35em;border-radius:3px;overflow-wrap:anywhere}
+pre{font:12.5px/1.5 var(--mono);background:var(--code);padding:.8rem 1rem;overflow:auto;border-radius:4px}
+pre code{background:none;padding:0}
+
+/* cover */
+.cover{margin:0 0 2.6rem;border:2px solid var(--ink);border-radius:6px;background:#fff;position:relative;overflow:hidden}
+.cover .stub{padding:1.6rem 1.8rem 1.4rem}
+.cover h1{font-size:2.55rem;letter-spacing:-.02em;margin:0 0 .5rem}
+.cover .lede{font-size:1.18rem;color:var(--ink2);margin:0;max-width:60ch}
+.cover .perf{border-top:2px dashed var(--ink);margin:0;position:relative}
+.cover .perf::before,.cover .perf::after{content:"";position:absolute;top:-11px;width:20px;height:20px;border-radius:50%;background:var(--paper);border:2px solid var(--ink)}
+.cover .perf::before{left:-12px}.cover .perf::after{right:-12px}
+.cover dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:.9rem 1.6rem;margin:0;padding:1.2rem 1.8rem 1.4rem;font:13.5px/1.4 var(--sans);max-width:none}
+.cover dt{color:var(--ink2);font-size:12.5px}
+.cover dd{margin:.1rem 0 0;font-weight:700}
+
+/* section header */
+section{padding-top:1.2rem;margin-top:2.4rem;border-top:1px solid var(--rule)}
+.sec-head{display:grid;grid-template-columns:3.4rem 1fr;column-gap:.4rem;align-items:baseline;margin-bottom:.8rem;break-after:avoid}
+.sec-head .num{font:700 2.6rem/1 var(--serif);color:var(--teal);grid-row:1 / span 2}
+.sec-head .tag{font:600 12.5px/1.2 var(--sans);color:var(--teal);border-left:3px solid var(--teal);padding:.15rem .6rem;margin-top:.5rem;justify-self:start;background:var(--tealw)}
+
+/* evidence chips */
+.e{display:inline-block;font:700 11.5px/1 var(--sans);font-style:normal;padding:.28em .6em;border-radius:3px;white-space:nowrap;vertical-align:.08em}
+.e.s{background:var(--tealw);color:var(--teal)}
+.e.a{background:var(--amberw);color:var(--amber)}
+.e.n{background:var(--rosew);color:var(--rose)}
+.e.c{background:var(--ink);color:#fff}
+a.c{font:12px var(--sans);text-decoration:none;white-space:nowrap}
+a.c.w{color:var(--amber);border-bottom:1px dotted var(--amber)}
+a.c:hover{text-decoration:underline}
+
+/* callouts */
+.note,.warn,.stop{font:14.5px/1.55 var(--sans);padding:.8rem 1rem;margin:1.1rem 0;border-left:5px solid var(--teal);background:var(--tealw);max-width:78ch;break-inside:avoid}
+.note p,.warn p,.stop p{margin:.3rem 0;max-width:none}
+.warn{border-color:var(--amber);background:var(--amberw)}
+.stop{border-color:var(--rose);background:var(--rosew)}
+.stop strong:first-child,.warn strong:first-child,.note strong:first-child{display:block;margin-bottom:.15rem}
+
+/* tables */
+.tw{overflow-x:auto;margin:1rem 0}
+table{border-collapse:collapse;width:100%;font:13.5px/1.45 var(--sans)}
+caption{text-align:left;font:700 13.5px var(--sans);padding:0 0 .4rem;color:var(--ink2)}
+th{background:var(--wash);text-align:left;border-bottom:2px solid var(--ink);padding:.5rem .6rem;vertical-align:bottom}
+td{padding:.5rem .6rem;border-bottom:1px solid var(--rule);vertical-align:top}
+td.k,th.k{white-space:nowrap}
+tbody tr:nth-child(even) td{background:#f6f9f9}
+td ul{margin:.1rem 0;padding-left:1.1rem}
+td p{margin:.2rem 0}
+.lv-good{background:var(--tealw)!important;font-weight:600}
+.lv-mid{background:var(--amberw)!important}
+.lv-poor{background:var(--rosew)!important}
+
+/* figures */
+figure{margin:1.6rem 0}
+figure svg{width:100%;height:auto;display:block;background:#fff;border:1px solid var(--rule);border-radius:4px}
+figcaption{font:13px/1.45 var(--sans);color:var(--ink2);margin-top:.4rem;max-width:80ch}
+svg text{font-family:var(--sans)}
+.shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1rem;align-items:start}
+.shots figure{margin:0}
+.shots img{width:100%;height:auto;border:1px solid var(--rule);border-radius:4px;background:#fff}
+
+/* svg classes */
+.lane{fill:#fff;stroke:#cfdadb}.lane.alt{fill:#f3f7f7}
+.lane-l{font-size:12px;font-weight:700;fill:#14262b}
+.nd{fill:#fff;stroke:#14262b;stroke-width:1.2}
+.nd.a{fill:#dcefee;stroke:#0b6e6e}
+.nd.h{fill:#fff0cf;stroke:#8a5200}
+.nd.x{fill:#fbe4ea;stroke:#9d2446}
+.nd.d{fill:#eef3f3;stroke:#8a9a9d;stroke-dasharray:4 3}
+.t{font-size:11.5px;fill:#14262b}.t.b{font-weight:700}.t.s{font-size:10.5px;fill:#46595e}
+.ar{stroke:#14262b;stroke-width:1.4;fill:none;marker-end:url(#ah)}
+.ar.d{stroke-dasharray:5 4;stroke:#46595e;marker-end:url(#ahg)}
+.bn{fill:#9d2446}.bn-t{font-size:10px;font-weight:700;fill:#fff;text-anchor:middle}
+
+dl.def{display:grid;grid-template-columns:minmax(9rem,max-content) 1fr;gap:.35rem 1.2rem;font:14px/1.5 var(--sans);max-width:none}
+dl.def dt{font-weight:700}dl.def dd{margin:0}
+.stk{border:1px solid var(--rule);border-radius:5px;background:#fff;padding:.2rem 1.1rem 1rem;margin:1.2rem 0;break-inside:avoid}
+.stk h3{margin:.9rem 0 .2rem}
+.legend{display:flex;flex-wrap:wrap;gap:.5rem 1.2rem;font:13px var(--sans);margin:.6rem 0}
+footer{margin-top:3rem;padding-top:1rem;border-top:1px solid var(--rule);font:13px var(--sans);color:var(--ink2)}
+
+@media (max-width:920px){
+  .layout{display:block}
+  nav.toc{position:static;height:auto;border-right:0;border-bottom:1px solid var(--rule)}
+  main{padding:1.4rem 1.1rem 4rem}
+  .cover h1{font-size:2rem}
+  .sec-head{grid-template-columns:2.6rem 1fr}.sec-head .num{font-size:2rem}
+  dl.def{grid-template-columns:1fr}
+}
+@page{size:A4;margin:15mm 13mm}
+@media print{
+  body{font-size:10.5pt;background:#fff}
+  .layout{display:block;max-width:none}
+  nav.toc{position:static;height:auto;border:0;padding:0;margin-bottom:1rem;break-after:page;font-size:10pt}
+  nav.toc ol{column-count:2;column-gap:2rem}
+  nav.toc li{break-inside:avoid}
+  main{padding:0}
+  main>section,main>header{max-width:none}
+  section{break-before:auto}
+  h2,h3,h4,caption{break-after:avoid}
+  figure,tr,.note,.warn,.stop,.stk,.cover{break-inside:avoid}
+  .tw{overflow:visible}
+  table{font-size:9pt}
+  a{color:inherit}
+  a.c{font-size:9pt}
+  .shots{grid-template-columns:repeat(5,1fr)}
+  .no-print{display:none}
+  #s5-alternatives,#s8-requirements,#s11-value{break-before:page}
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#14262b"/></marker>
+    <marker id="ahg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#46595e"/></marker>
+  </defs>
+</svg>
+<div class="layout">
+
+<nav class="toc" aria-label="Table of contents">
+  <p class="brand">DineFlow PRD</p>
+  <p class="sub">Product requirements and transformation case</p>
+  <ol>
+    <li><a href="#s0-aim"><span class="n">0</span>Aim and summary</a></li>
+    <li><a href="#s1-landscape"><span class="n">1</span>Business landscape</a></li>
+    <li><a href="#s2-stakeholders"><span class="n">2</span>Stakeholders</a></li>
+    <li><a href="#s3-as-is"><span class="n">3</span>AS-IS process</a></li>
+    <li><a href="#s4-opportunities"><span class="n">4</span>Opportunities</a></li>
+    <li><a href="#s5-alternatives"><span class="n">5</span>Alternative solutions</a></li>
+    <li><a href="#s6-to-be"><span class="n">6</span>TO-BE and blueprint</a></li>
+    <li><a href="#s7-scope"><span class="n">7</span>Scope and integrations</a></li>
+    <li><a href="#s8-requirements"><span class="n">8</span>Requirements</a></li>
+    <li><a href="#s9-technology"><span class="n">9</span>Technology choices</a></li>
+    <li><a href="#s10-genai"><span class="n">10</span>Gen-AI and ML</a></li>
+    <li><a href="#s11-value"><span class="n">11</span>Business value</a></li>
+    <li class="sub2"><a href="#s11-benefits">Benefits</a></li>
+    <li class="sub2"><a href="#s11-kpis">KPIs</a></li>
+    <li class="sub2"><a href="#s11-costs">Costs</a></li>
+    <li class="sub2"><a href="#s11-plan">Implementation plan</a></li>
+    <li class="sub2"><a href="#s11-risks">Risks</a></li>
+    <li><a href="#s12-poc"><span class="n">12</span>Proof of concept</a></li>
+    <li><a href="#s13-next"><span class="n">13</span>What to collect next</a></li>
+    <li><a href="#appendix"><span class="n">A</span>Appendix</a></li>
+  </ol>
+  <div class="other">
+    <a href="architecture.html">Architecture document</a>
+    <a href="research/sources.md">Sources (S1 to S47)</a>
+    <a href="research/findings.md">Research findings</a>
+    <a href="../GLOSSARY.md">Glossary</a>
+  </div>
+</nav>
+
+<main>
+
+<header class="cover">
+  <div class="stub">
+    <h1>DineFlow</h1>
+    <p class="lede">Product requirements and transformation case: connecting the restaurant queue to advance ordering and to the kitchen, so a guest who waits for a table is not then made to wait again for food.</p>
+  </div>
+  <p class="perf" aria-hidden="true"></p>
+  <dl>
+    <div><dt>Product</dt><dd>DineFlow</dd></div>
+    <div><dt>Repository</dt><dd>Menues (also the demo restaurant's name)</dd></div>
+    <div><dt>Course</dt><dd>MBA Big Data / Digital Transformation, group project</dd></div>
+    <div><dt>Document date</dt><dd>2026-12-11</dd></div>
+    <div><dt>Status</dt><dd>Draft for team review</dd></div>
+    <div><dt>Companion</dt><dd><a href="architecture.html">architecture.html</a></dd></div>
+  </dl>
+</header>
+
+<div class="wrapper">
+<p><strong>Naming.</strong> DineFlow is the product. Menues is the repository, and also the name of the demo restaurant in the seed data. Both names are kept on purpose.</p>
+
+<div class="stop">
+  <strong>Read this first: three limits on the evidence</strong>
+  <p><b>1. No primary stakeholder research was done.</b> The team did not interview, survey or observe any diner, host, cook, owner or regulator. Section 2 is built from published industry and academic sources only, and says so wherever it is used.</p>
+  <p><b>2. The proof of concept runs on synthetic data.</b> The ten-day order history is generated by <code>src/lib/seed.js</code>. Its numbers illustrate what the software measures. They are not evidence that DineFlow improves anything.</p>
+  <p><b>3. The business value in section 11 is a set of hypotheses.</b> Where a number comes from a source it is cited. Everything else is marked <em class="e a">Assumption</em> or <em class="e n">Evidence needed</em>.</p>
+</div>
+
+<h4>How to read the evidence labels</h4>
+<div class="legend">
+  <span><em class="e s">Sourced</em> from a numbered source <a class="c" href="research/sources.md">[S#]</a></span>
+  <span><em class="e a">Assumption</em> the team's judgement, to be validated</span>
+  <span><em class="e n">Evidence needed</em> looked for, not found</span>
+  <span><em class="e c">Code-verified</em> checked against the repository</span>
+  <span><a class="c w" href="research/sources.md" title="weak source">[S#]</a> in amber: a weak source, never used alone</span>
+</div>
+<p>External facts and figures come only from <a href="research/findings.md">research/findings.md</a> and <a href="research/sources.md">research/sources.md</a>. US and global figures are used as analogues and are labelled as such. Indian figures are marked (India). Currencies are shown as the sources give them and are not converted.</p>
+</div>
+
+<!-- ============================ 0 ============================ -->
+<section id="s0-aim">
+  <div class="sec-head"><span class="num">0</span><h2>Aim and summary</h2><span class="tag">Addresses the project AIM: a business-led digital transformation, not just a technology build</span></div>
+
+  <p>The course asks for a business-led digital transformation. We read that as: start with a business problem a restaurant owner would recognise, change the process first, use technology only where it earns its place, and build a proof of concept to test the design rather than to show off a build.</p>
+
+  <h3>The problem in one paragraph</h3>
+  <p>In a full-service restaurant a guest meets two waits in sequence. First the wait for a table, which is invisible to the guest and managed from the host's notepad and memory. Then, after sitting down, the wait for food, because the kitchen learns what the table wants only after the table is seated. The two waits are run by different people with different information. The restaurant pays for this in guests who leave the queue and in tables occupied longer than they need to be. Research from one Indian restaurant links longer waits to reneging, to longer return times and to shorter meals, and estimates that eliminating waiting would raise revenue by nearly 15% in a simulation <a class="c" href="research/sources.md">[S20]</a>. That is an upper bound from one restaurant, not a forecast for ours.</p>
+
+  <h3>The proposed change</h3>
+  <p>Connect three things that are normally separate: the waiting queue, advance ordering and the kitchen's schedule. A guest joins a queue at a kiosk, gets a token and a personal QR, sees a live position and wait estimate on their own phone, and can pre-order and pay while waiting. The kitchen schedules each dish backwards from the guest's expected seating time, so food is ready when the guest sits down, and nothing is cooked early.</p>
+
+  <table>
+    <caption>The transformation at a glance</caption>
+    <tbody>
+      <tr><th scope="row">Business problem</th><td>Two sequential waits (table, then food), an invisible queue, and a kitchen that starts late. Evidence is industry-level only (section 2, 3).</td></tr>
+      <tr><th scope="row">Change in the process</th><td>Visible queue, pre-order during the wait, dishes timed to the expected seating moment, an owner dashboard fed by the same data (section 6).</td></tr>
+      <tr><th scope="row">What stays human</th><td>Seating confirmation and table allocation (the system only suggests), kitchen Start/Ready/Served taps, overrides, menu and policy settings, whether the learned timing model is used at all (section 6, 10).</td></tr>
+      <tr><th scope="row">What is automated</th><td>Wait forecast, personal links, dish scheduling and re-planning, no-show release, live updates, optional alerts, retraining of the prep-time model.</td></tr>
+      <tr><th scope="row">Recommended route</th><td>Hybrid (section 5): redesign the process first and use it as the baseline and control, buy commodity functions (billing, payments), build only the queue-to-kitchen layer, and pilot in phases.</td></tr>
+      <tr><th scope="row">What was built</th><td>A working proof of concept with kiosk, customer phone, staff, kitchen and admin screens; 116 logic checks and 94 server checks pass (section 12).</td></tr>
+      <tr><th scope="row">Biggest open question</th><td>Does it move the numbers in a real restaurant? Nothing in this repository can answer that. Section 13 lists what must be collected.</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Where each guideline is answered</h3>
+  <div class="tw"><table>
+    <thead><tr><th class="k">Guideline</th><th>Asks for</th><th>Section</th></tr></thead>
+    <tbody>
+      <tr><td class="k">AIM</td><td>Business-led digital transformation</td><td><a href="#s0-aim">0 Aim and summary</a></td></tr>
+      <tr><td class="k">1</td><td>Business landscape, processes, dependencies, challenges</td><td><a href="#s1-landscape">1</a></td></tr>
+      <tr><td class="k">2</td><td>Stakeholder pain points, needs, expectations, priorities</td><td><a href="#s2-stakeholders">2</a> (industry evidence only)</td></tr>
+      <tr><td class="k">3</td><td>AS-IS diagnosis and opportunities</td><td><a href="#s3-as-is">3</a> and <a href="#s4-opportunities">4</a></td></tr>
+      <tr><td class="k">4</td><td>Alternative solutions beyond automation</td><td><a href="#s5-alternatives">5</a></td></tr>
+      <tr><td class="k">5</td><td>TO-BE blueprint, framework, components, integrations scope</td><td><a href="#s6-to-be">6</a>, <a href="#s7-scope">7</a>, <a href="#s8-requirements">8</a></td></tr>
+      <tr><td class="k">6, 7</td><td>Technology choices and selection strategy</td><td><a href="#s9-technology">9</a> and <a href="architecture.html#tech-selection">architecture.html#tech-selection</a></td></tr>
+      <tr><td class="k">8</td><td>Gen-AI as enabler, not decision-maker</td><td><a href="#s10-genai">10</a></td></tr>
+      <tr><td class="k">9</td><td>Benefits, costs, risks, measurable outcomes</td><td><a href="#s11-value">11</a></td></tr>
+      <tr><td class="k">10</td><td>Proof of concept</td><td><a href="#s12-poc">12</a> and <a href="architecture.html">architecture.html</a></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<!-- ============================ 1 ============================ -->
+<section id="s1-landscape">
+  <div class="sec-head"><span class="num">1</span><h2>Business landscape and key processes</h2><span class="tag">Addresses Guideline 1</span></div>
+
+  <h3>The market around the restaurant</h3>
+  <div class="tw"><table>
+    <thead><tr><th>Fact</th><th>Source and quality</th></tr></thead>
+    <tbody>
+      <tr><td>NRAI's India Food Services Report 2024 puts the sector at Rs 5,69,487 crore for FY24 and Rs 7,76,511 crore by FY28 (8.1% CAGR overall, 13.2% for the organised segment). (India)</td><td><a class="c" href="research/sources.md">[S12]</a> trade press summarising the report; the report itself was not opened</td></tr>
+      <tr><td>The sector is 1.9% of GDP and the second-largest employer, with 85.5 lakh people. (India)</td><td><a class="c" href="research/sources.md">[S13]</a> reputable secondary</td></tr>
+      <tr><td>Redseer via IBEF: FY26 Rs 7,95,330 crore, FY31 Rs 14,28,150 crore; organised brands 45-50% of the market; online share rising from 11% to 18%. (India) Definitions differ from NRAI, so the two series are not mixed.</td><td><a class="c" href="research/sources.md">[S15]</a> reputable secondary</td></tr>
+      <tr><td>Pre-booked tables are growing seven times faster than walk-ins, and dining-out growth beyond the top eight cities is 2x. (India)</td><td><a class="c" href="research/sources.md">[S16]</a> reputable secondary; Swiggy has a commercial interest</td></tr>
+      <tr><td>Nearly 94% of operators in a 160-operator survey plan to expand in smaller cities. (India)</td><td><a class="c" href="research/sources.md">[S14]</a> reputable secondary</td></tr>
+      <tr><td>Margins are thin: US pre-tax margins are 3-5%, and menu prices are up more than 28% since February 2020 to hold an average 5% profit margin. US figure; no Indian margin source was opened.</td><td><a class="c" href="research/sources.md">[S9]</a> primary (industry body)</td></tr>
+      <tr><td>Close to 60% of operators face shortages in both kitchen and service staff. (India)</td><td><a class="c" href="research/sources.md">[S14]</a></td></tr>
+      <tr><td>Technology adoption: 76% of US operators say technology gives a competitive edge, only 13% think they are leading-edge. In Mumbai, 77 of 104 owners say they have fully integrated advanced technology.</td><td><a class="c" href="research/sources.md">[S10]</a> primary; <a class="c" href="research/sources.md">[S18]</a> thesis, Mumbai only, internally inconsistent</td></tr>
+      <tr><td>Outlet counts: NRAI's homepage says "500000+ restaurants", beside a banner with no year. Treat as indicative.</td><td><a class="c" href="research/sources.md">[S11]</a> primary, self-description</td></tr>
+      <tr><td>Not found: organised versus unorganised outlet share, the Indian dine-in versus delivery split for full service, a typical Indian outlet P&amp;L. <em class="e n">Evidence needed</em></td><td>findings.md section 1</td></tr>
+    </tbody>
+  </table></div>
+  <p>The implication for DineFlow is modest and should be stated modestly. Margins are thin, labour is short, and diners are shifting toward planned dining. A tool that saves host and kitchen effort and lifts table usage addresses a real pressure. Whether it pays back in a specific outlet is not established by any of these sources.</p>
+
+  <h3>Key processes in a full-service restaurant</h3>
+  <div class="note"><strong>How this table was made</strong><p><em class="e a">Assumption</em> The processes below are the team's generic model of a full-service casual restaurant, assembled from the industry sources above and general knowledge. We did not observe a named restaurant. It is the basis of the AS-IS diagram in section 3 and needs validation on site.</p></div>
+  <div class="tw"><table>
+    <thead><tr><th>Process</th><th>What happens</th><th>Who</th><th>Depends on</th><th>Typical challenge</th></tr></thead>
+    <tbody>
+      <tr><td>Arrival and waiting</td><td>Guest arrives, asks about the wait, is added to a list</td><td>Guest, host</td><td>Table availability, party size, preference</td><td>Quote is a guess; guest has no visibility <a class="c" href="research/sources.md">[S20]</a> <a class="c" href="research/sources.md">[S31]</a></td></tr>
+      <tr><td>Seating</td><td>Host matches a free table to a waiting party</td><td>Host</td><td>Table turn, dining duration, cleaning time</td><td>Spare seats wasted, parties passed over, no-shows <a class="c" href="research/sources.md">[S23]</a> <a class="c" href="research/sources.md">[S32]</a></td></tr>
+      <tr><td>Ordering</td><td>Menu, choices, order taken</td><td>Guest, waiter</td><td>Menu, stock, waiter availability</td><td>Starts only after seating; out-of-stock found late</td></tr>
+      <tr><td>Kitchen production</td><td>Dishes cooked by station</td><td>Cooks</td><td>Order timing, chef capacity, ingredients</td><td>Fixed prep estimates ignore load <a class="c" href="research/sources.md">[S34]</a>; over-production <a class="c" href="research/sources.md">[S27]</a></td></tr>
+      <tr><td>Service and dining</td><td>Food served, guests eat</td><td>Waiter, guest</td><td>Kitchen speed</td><td>Dishes finish at different times</td></tr>
+      <tr><td>Payment and departure</td><td>Bill, payment, guest leaves</td><td>Waiter, guest, payment provider</td><td>Payment rails, GST</td><td>Card data must never be stored by the merchant <a class="c" href="research/sources.md">[S3]</a></td></tr>
+      <tr><td>Table turn</td><td>Table cleared and returned to service</td><td>Staff</td><td>Cleaning time, host awareness</td><td>Idle time between guests leaving and the next party being called</td></tr>
+      <tr><td>Back office</td><td>Stock, purchasing, loyalty, reporting</td><td>Owner, manager</td><td>Sales data, recipes, supplier cycles</td><td>Over-production and unmanaged disposal <a class="c" href="research/sources.md">[S27]</a>; data arrives after the fact</td></tr>
+    </tbody>
+  </table></div>
+
+  <figure>
+    <svg viewBox="0 0 940 250" role="img" aria-labelledby="f1t f1d">
+      <title id="f1t">Dependency loop of a restaurant service cycle</title>
+      <desc id="f1d">Six steps in sequence: arrive and join the queue, wait for a table, seated and order taken, kitchen cooks, served and dining, pay and leave with table cleaned. The last step returns to seating. The waits for a table and for the kitchen are highlighted as the two sequential waits.</desc>
+      <g class="t s">
+        <path d="M170 50H450" stroke="#46595e" fill="none"/><text x="310" y="40" text-anchor="middle">Seating time depends on when tables free</text>
+        <path d="M470 50H610" stroke="#46595e" fill="none"/><text x="540" y="40" text-anchor="middle">Kitchen clock starts at ordering</text>
+        <path d="M630 50H900" stroke="#46595e" fill="none"/><text x="765" y="40" text-anchor="middle">Dining time depends on service speed</text>
+      </g>
+      <g>
+        <rect class="nd" x="20" y="70" width="130" height="62" rx="5"/><text class="t" x="85" y="98" text-anchor="middle">Arrive and join</text><text class="t" x="85" y="113" text-anchor="middle">the queue</text>
+        <rect class="nd h" x="170" y="70" width="130" height="62" rx="5"/><text class="t b" x="235" y="98" text-anchor="middle">Wait for a table</text><text class="t s" x="235" y="113" text-anchor="middle">first wait</text>
+        <rect class="nd" x="320" y="70" width="130" height="62" rx="5"/><text class="t" x="385" y="98" text-anchor="middle">Seated,</text><text class="t" x="385" y="113" text-anchor="middle">order taken</text>
+        <rect class="nd h" x="470" y="70" width="130" height="62" rx="5"/><text class="t b" x="535" y="98" text-anchor="middle">Kitchen cooks</text><text class="t s" x="535" y="113" text-anchor="middle">second wait</text>
+        <rect class="nd" x="620" y="70" width="130" height="62" rx="5"/><text class="t" x="685" y="98" text-anchor="middle">Served,</text><text class="t" x="685" y="113" text-anchor="middle">dining</text>
+        <rect class="nd" x="770" y="70" width="130" height="62" rx="5"/><text class="t" x="835" y="98" text-anchor="middle">Pay, leave,</text><text class="t" x="835" y="113" text-anchor="middle">table cleaned</text>
+      </g>
+      <path class="ar" d="M150 101H170"/><path class="ar" d="M300 101H320"/><path class="ar" d="M450 101H470"/><path class="ar" d="M600 101H620"/><path class="ar" d="M750 101H770"/>
+      <path class="ar d" d="M835 132V190H235V134"/>
+      <text class="t s" x="535" y="208" text-anchor="middle">table free: next party can be seated</text>
+    </svg>
+    <figcaption>The service cycle and its couplings. The two highlighted boxes are the sequential waits DineFlow aims to overlap. <em class="e a">Assumption</em> generic model of a full-service restaurant.</figcaption>
+  </figure>
+
+  <h3>Dependencies and challenges that shape the design</h3>
+  <ul>
+    <li><b>The loop is closed.</b> A party's dining time sets when the next table is free, and the kitchen's speed influences dining time. A queue forecast is therefore only as good as the assumptions about dining time and kitchen speed.</li>
+    <li><b>The kitchen clock starts at the wrong moment.</b> Cooking begins after ordering, ordering begins after seating, and seating follows a wait the kitchen cannot see.</li>
+    <li><b>Staff are scarce</b> <a class="c" href="research/sources.md">[S14]</a> and may distrust technology that reduces human interaction <a class="c" href="research/sources.md">[S28]</a>. Any design that makes hosts or cooks work harder, or removes their judgement, risks rejection.</li>
+    <li><b>Personal data and payment rules apply.</b> Queue registration collects a phone number, which is personal data under India's DPDP regime <a class="c" href="research/sources.md">[S1]</a>. Payments must go through a licensed aggregator and merchants must not store card credentials <a class="c" href="research/sources.md">[S3]</a>. FSSAI licensing applies to the restaurant, not to this software <a class="c" href="research/sources.md">[S2]</a>.</li>
+    <li><b>Margins leave little room for a failed project</b> <a class="c" href="research/sources.md">[S9]</a>. Phased, reversible steps matter more than a large first build.</li>
+  </ul>
+</section>
+
+<!-- ============================ 2 ============================ -->
+<section id="s2-stakeholders">
+  <div class="sec-head"><span class="num">2</span><h2>Stakeholders: pain points, needs, expectations, priorities</h2><span class="tag">Addresses Guideline 2</span></div>
+
+  <div class="stop">
+    <strong>Industry evidence, not primary interviews</strong>
+    <p>The team did no primary stakeholder research. No diner, host, cook, owner, regulator or payment provider was interviewed, surveyed or observed. Everything below is drawn from published industry and academic sources, most of them describing restaurants in the US or in general. Where an Indian source exists it is marked (India). "Needs", "expectations" and "priority" are the team's inferences from those findings and are marked <em class="e a">Assumption</em>. Guideline 2 asks for engagement with stakeholders; this section is a stand-in for it, and section 13 lists the primary research that should replace it.</p>
+  </div>
+
+  <h3>Stakeholder map</h3>
+  <figure>
+    <svg viewBox="0 0 900 420" role="img" aria-labelledby="sm1t sm1d">
+      <title id="sm1t">Stakeholder map: influence over adoption against interest in the outcome</title>
+      <desc id="sm1d">Four quadrants. Top right, manage closely: owner and manager. Top left, keep satisfied: regulator, with the payment provider at the lower edge. Bottom right, keep informed: kitchen, host and front-of-house, diners. Bottom left, monitor: no stakeholder placed.</desc>
+      <rect class="lane alt" x="70" y="30" width="400" height="170"/><rect class="lane" x="470" y="30" width="400" height="170"/>
+      <rect class="lane" x="70" y="200" width="400" height="170"/><rect class="lane alt" x="470" y="200" width="400" height="170"/>
+      <g class="t s"><text x="80" y="48">Keep satisfied</text><text x="480" y="48">Manage closely</text><text x="80" y="388">Monitor</text><text x="480" y="388">Keep informed</text></g>
+      <path class="ar" d="M70 372V20" /><path class="ar" d="M70 372H885"/>
+      <text class="t b" x="445" y="412" text-anchor="middle">Interest in the outcome (low to high)</text>
+      <text class="t b" transform="translate(24 200) rotate(-90)" text-anchor="middle">Influence over adoption (low to high)</text>
+      <g>
+        <rect class="nd h" x="690" y="70" width="150" height="46" rx="5"/><text class="t b" x="765" y="90" text-anchor="middle">Owner and manager</text><text class="t s" x="765" y="106" text-anchor="middle">signs off spend, sets targets</text>
+        <rect class="nd x" x="140" y="70" width="150" height="46" rx="5"/><text class="t b" x="215" y="90" text-anchor="middle">Regulator</text><text class="t s" x="215" y="106" text-anchor="middle">DPDP, FSSAI (restaurant)</text>
+        <rect class="nd x" x="250" y="150" width="150" height="46" rx="5"/><text class="t b" x="325" y="170" text-anchor="middle">Payment provider</text><text class="t s" x="325" y="186" text-anchor="middle">licensed aggregator, PCI</text>
+        <rect class="nd a" x="700" y="222" width="150" height="46" rx="5"/><text class="t b" x="775" y="242" text-anchor="middle">Kitchen</text><text class="t s" x="775" y="258" text-anchor="middle">must press Start and Ready</text>
+        <rect class="nd a" x="540" y="250" width="150" height="46" rx="5"/><text class="t b" x="615" y="270" text-anchor="middle">Host and front-of-house</text><text class="t s" x="615" y="286" text-anchor="middle">run the queue screen</text>
+        <rect class="nd a" x="640" y="310" width="150" height="46" rx="5"/><text class="t b" x="715" y="330" text-anchor="middle">Diners</text><text class="t s" x="715" y="346" text-anchor="middle">anonymous, many, no vote</text>
+      </g>
+    </svg>
+    <figcaption>Stakeholder map. <em class="e a">Assumption</em>: placement is the team's judgement, reasoned from the industry evidence below, not from interviews. Diners have little influence individually but decide the outcome by queueing or walking away, so their position should be tested first in the primary research (<a href="#s13-next">section 13</a>). Keep-informed does not mean ignore: a kitchen or host that does not use the tool defeats the design.</figcaption>
+  </figure>
+
+  <article class="stk">
+    <h3>Diners</h3>
+    <dl class="def">
+      <dt>Pain points</dt>
+      <dd><ul>
+        <li>48% of frequent patrons found waiting for a table "the most stressful part of full-service dining" (Harris, 2003, via trade press; US). <a class="c" href="research/sources.md">[S31]</a></li>
+        <li>Customers wait about 21 minutes for a seat across 200 casual restaurants (range 6 to 50 minutes; US). <a class="c" href="research/sources.md">[S31]</a></li>
+        <li>At a popular Indian restaurant, longer waits were linked to reneging, longer return times and shorter meals (94,404 customers). (India) <a class="c" href="research/sources.md">[S20]</a></li>
+        <li>Perceived wait is shaped by wasted time, lack of control, boredom and neglect; filled time lowers boredom (waits tested up to ten minutes). <a class="c" href="research/sources.md">[S21]</a></li>
+        <li>US adults rate waiting for food, drinks and the check at 46% (full service) and 57% (quick service). The column attribution came from text extraction and needs checking in the PDF. <a class="c" href="research/sources.md">[S9]</a></li>
+      </ul></dd>
+      <dt>Needs</dt>
+      <dd><em class="e a">Assumption</em> To know where they stand and for how long; something useful to do while waiting; control (cancel, change); no app download or account; privacy for their phone number. Relevant sourced context: 63% of US full-service diners would order via a smartphone app, 48% via QR, 59% would use a QR menu; Boomers are least likely to use QR. <a class="c" href="research/sources.md">[S10]</a></dd>
+      <dt>Expectations</dt>
+      <dd><em class="e a">Assumption</em> A quoted wait close to the real wait; not being passed over unfairly; food soon after sitting down.</dd>
+      <dt>Priority</dt>
+      <dd><em class="e a">Assumption</em> 1. an honest wait quote; 2. fairness; 3. food on arrival at the table; 4. low friction. Whether the S21 finding (filled time lowers perceived wait) extends to a phone-based queue position is itself an assumption.</dd>
+    </dl>
+  </article>
+
+  <article class="stk">
+    <h3>Front-of-house and host</h3>
+    <dl class="def">
+      <dt>Pain points</dt>
+      <dd><ul>
+        <li>Close to 60% of operators face kitchen and service staff shortages. (India) <a class="c" href="research/sources.md">[S14]</a></li>
+        <li>Tabletop technology "helps low-ability waiters improve more than high-ability waiters" and "does not change staffing levels" (US, casual-dining chain). <a class="c" href="research/sources.md">[S24]</a></li>
+        <li>Workers "perceive technology that reduces human interaction as a threat to their core professional identity" (25-worker study, summarised). <a class="c" href="research/sources.md">[S28]</a></li>
+        <li>Only 15% of US operators say technology made it easier to recruit or retain staff; 13% say it eliminated any jobs; 74% expect it to augment rather than replace labour. <a class="c" href="research/sources.md">[S9]</a></li>
+      </ul></dd>
+      <dt>Needs</dt>
+      <dd><em class="e a">Assumption</em> One screen showing queue and tables; a suggestion rather than a command; the ability to override; fewer repeated "how long?" questions.</dd>
+      <dt>Expectations</dt>
+      <dd><em class="e a">Assumption</em> The tool supports their judgement and does not become a way to monitor or replace them.</dd>
+      <dt>Priority</dt>
+      <dd><em class="e a">Assumption</em> Simplicity during a rush; the tool keeps working when Wi-Fi is poor.</dd>
+    </dl>
+  </article>
+
+  <article class="stk">
+    <h3>Kitchen</h3>
+    <dl class="def">
+      <dt>Pain points</dt>
+      <dd><ul>
+        <li>Fixed per-restaurant prep estimates (for example 25 minutes for every order) ignore order size and load; Uber Eats replaced them with a model using order size, time of day and recent averages. <a class="c" href="research/sources.md">[S34]</a></li>
+        <li>About three-quarters of 63 interviewed Mumbai restaurants prepare 10-20% more food than they need; only 18% have a full disposal policy (self-reported). (India) <a class="c" href="research/sources.md">[S27]</a></li>
+        <li>Kitchen staff shortages, as above. <a class="c" href="research/sources.md">[S14]</a></li>
+        <li>The effect of kitchen display systems on ticket time: no independent measurement found. <em class="e n">Evidence needed</em></li>
+      </ul></dd>
+      <dt>Needs</dt>
+      <dd><em class="e a">Assumption</em> Advance sight of what is coming and when; realistic durations; manual override (rush, delay, out of stock).</dd>
+      <dt>Expectations</dt>
+      <dd><em class="e a">Assumption</em> Dishes are not pushed onto the line too early; pressing Start and Ready is a small, acceptable extra tap if it makes the plan better.</dd>
+      <dt>Priority</dt>
+      <dd><em class="e a">Assumption</em> Avoid overload at peaks; keep ingredient problems visible early.</dd>
+    </dl>
+  </article>
+
+  <article class="stk">
+    <h3>Owner and manager</h3>
+    <dl class="def">
+      <dt>Pain points</dt>
+      <dd><ul>
+        <li>Thin margins, so labour or food-cost swings are material (US). <a class="c" href="research/sources.md">[S9]</a></li>
+        <li>No-shows: 20% of reservation holders did not show without a no-show fee (single US restaurant); another study cites 3% to 15%. <a class="c" href="research/sources.md">[S32]</a> <a class="c" href="research/sources.md">[S23]</a> A vendor-relayed claim of a 60% reduction from deposits (UK) is a weak source. <a class="c w" href="research/sources.md" title="weak source">[S33]</a></li>
+        <li>Barriers to technology among 104 Mumbai owners: maintenance and technical issues scored 4.36, customer acceptance 4.34, implementation cost 4.19. The thesis is internally inconsistent on which barrier is main, so treat it as indicative. (India) <a class="c" href="research/sources.md">[S18]</a></li>
+      </ul></dd>
+      <dt>Needs</dt>
+      <dd><em class="e a">Assumption</em> Visibility of waits, abandonment and prep times; low upfront cost; no lock-in; control over customer data.</dd>
+      <dt>Expectations</dt>
+      <dd><em class="e a">Assumption</em> Payback within a short, defined pilot; limited downside; a way back to the old process.</dd>
+      <dt>Priority</dt>
+      <dd><em class="e a">Assumption</em> Protect margin and service quality; avoid a large first outlay.</dd>
+    </dl>
+  </article>
+
+  <article class="stk">
+    <h3>Regulator</h3>
+    <dl class="def">
+      <dt>Pain points and duties</dt>
+      <dd><ul>
+        <li>DPDP Rules notified 14 November 2025 with an eighteen-month period for phased compliance. A separate consent notice with a stated purpose; consent can be withdrawn at any time; rights requests answered within a maximum of ninety days; breach notice to affected individuals without delay; penalties up to INR 250 crore for security safeguards, INR 200 crore for breach notification and children's obligations, INR 50 crore for other violations. <a class="c" href="research/sources.md">[S1]</a> (The amounts also appear in a transcription of the Act's Schedule, <a class="c w" href="research/sources.md" title="weak source">[S4]</a>, which is weak and used only to cross-check.)</li>
+        <li>Verifiable parental consent is required for children's data, with exceptions. <a class="c" href="research/sources.md">[S1]</a></li>
+        <li>FSSAI licensing thresholds (registration up to Rs 1.5 crore turnover, State licence above, Central licence above Rs 50 crore) bind the restaurant, not the software. No FSSAI rule on queue or order software was found. <a class="c" href="research/sources.md">[S2]</a></li>
+      </ul></dd>
+      <dt>Expectations and priority</dt>
+      <dd>Lawful, purposeful processing of personal data. Whether the restaurant is a Data Fiduciary and DineFlow a processor, or otherwise, was not researched. <em class="e n">Evidence needed</em> (legal advice). The PoC has no consent notice, retention rule or erasure function: <em class="e c">Code-verified</em> (a search of <code>src/</code> finds none).</dd>
+    </dl>
+  </article>
+
+  <article class="stk">
+    <h3>Payment provider</h3>
+    <dl class="def">
+      <dt>Duties and economics</dt>
+      <dd><ul>
+        <li>The RBI Payment Aggregator direction requires PA merchants' infrastructure to meet PCI-DSS and PCI-SSF, and says customer card credentials "shall not be stored within the database or the server accessed by the merchant". PA net worth rises from INR 15 crore to INR 25 crore. <a class="c" href="research/sources.md">[S3]</a> (Quotes came through a summarising reader and should be re-checked on the RBI page.)</li>
+        <li>Razorpay lists a 2% platform fee on standard UPI, cards and netbanking, plus 18% GST on the fee (about 2.36%); bank MDR on standard UPI is zero. Confirm on the vendor page before budgeting. (India) <a class="c" href="research/sources.md">[S47]</a></li>
+      </ul></dd>
+      <dt>Needs and priority</dt>
+      <dd><em class="e a">Assumption</em> A merchant integration that never touches card data (hosted or redirect checkout), signed and idempotent callbacks. The PoC already treats duplicate payment calls as no-ops (<code>payOrder</code> in <code>src/lib/actions.js</code>), but it simulates payment entirely. Whether a redirect-only merchant qualifies for the lightest PCI self-assessment was not verified. <em class="e n">Evidence needed</em></dd>
+    </dl>
+  </article>
+
+  <h3>Where stakeholder interests collide, and the design response</h3>
+  <div class="tw"><table>
+    <thead><tr><th>Tension</th><th>Design response in DineFlow</th></tr></thead>
+    <tbody>
+      <tr><td>Diners want accurate, fair queue treatment; hosts want discretion.</td><td>The system suggests the best-fit party and applies a fairness cap on how often a party can be passed over (<code>suggestEntryForTable</code>, <code>maxSkips</code>), but the host allocates and can set priority. <em class="e c">Code-verified</em></td></tr>
+      <tr><td>Diners want food at the table on sitting down; the kitchen wants steady flow.</td><td>Dishes may start at most <code>maxEarlyMinutes</code> (default 10) earlier than ideal when a station is busy, and the kitchen can start, delay or rush any dish. <em class="e c">Code-verified</em></td></tr>
+      <tr><td>The owner wants data; diners and the regulator want privacy.</td><td>Role-based redaction: the kitchen and the public never receive phone numbers or payment records; alert payloads carry no phone numbers. Consent notice and retention are not built. <em class="e c">Code-verified</em></td></tr>
+      <tr><td>Staff fear replacement; the owner wants efficiency.</td><td>Position the tool as augmentation: suggestions, not decisions <a class="c" href="research/sources.md">[S28]</a> <a class="c" href="research/sources.md">[S9]</a>. Involve staff in the pilot design.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<!-- ============================ 3 ============================ -->
+<section id="s3-as-is">
+  <div class="sec-head"><span class="num">3</span><h2>AS-IS process and its inefficiencies</h2><span class="tag">Addresses Guideline 3 (diagnose)</span></div>
+
+  <div class="warn"><strong>What the AS-IS diagram is</strong><p><em class="e a">Assumption</em> This is a generic AS-IS for a full-service restaurant with a paper or verbal waiting list. It is built from the industry sources in section 2 and the team's general knowledge, not from an observation of one restaurant. It should be validated by a time-and-motion study (section 13).</p></div>
+
+  <figure>
+    <svg viewBox="0 0 960 505" role="img" aria-labelledby="f2t f2d">
+      <title id="f2t">AS-IS swimlane: arrival to table turn without a connected queue</title>
+      <desc id="f2d">Four lanes: guest, front of house, kitchen, owner. The guest arrives and is quoted a wait by judgement, waits with no information, is called when the host notices a free table, orders, and the kitchen starts cooking only after the ticket arrives. The host notices a free table only after clearing it. The owner sees totals after the fact. Six bottlenecks are marked B1 to B6.</desc>
+      <rect class="lane" x="0" y="10" width="960" height="115"/><rect class="lane alt" x="0" y="125" width="960" height="115"/><rect class="lane" x="0" y="240" width="960" height="115"/><rect class="lane alt" x="0" y="355" width="960" height="115"/>
+      <text class="lane-l" x="10" y="72">Guest</text>
+      <text class="lane-l" x="10" y="180">Front of</text><text class="lane-l" x="10" y="195">house</text>
+      <text class="lane-l" x="10" y="297">Kitchen</text>
+      <text class="lane-l" x="10" y="405">Owner</text><text class="lane-l" x="10" y="420">manager</text>
+
+      <rect class="nd" x="105" y="40" width="140" height="54" rx="5"/><text class="t" x="175" y="64" text-anchor="middle">1 Arrives, asks the</text><text class="t" x="175" y="79" text-anchor="middle">host about the wait</text>
+      <rect class="nd" x="105" y="155" width="140" height="54" rx="5"/><text class="t" x="175" y="179" text-anchor="middle">2 Quotes a wait from</text><text class="t" x="175" y="194" text-anchor="middle">experience, notes name</text>
+      <rect class="nd x" x="285" y="40" width="140" height="54" rx="5"/><text class="t" x="355" y="64" text-anchor="middle">3 Waits with no live</text><text class="t" x="355" y="79" text-anchor="middle">information; may leave</text>
+      <rect class="nd x" x="285" y="155" width="140" height="54" rx="5"/><text class="t" x="355" y="179" text-anchor="middle">4 Sees a table free,</text><text class="t" x="355" y="194" text-anchor="middle">calls the name</text>
+      <rect class="nd" x="465" y="40" width="140" height="54" rx="5"/><text class="t" x="535" y="64" text-anchor="middle">5 Seated, reads menu,</text><text class="t" x="535" y="79" text-anchor="middle">orders from waiter</text>
+      <rect class="nd" x="465" y="155" width="140" height="54" rx="5"/><text class="t" x="535" y="179" text-anchor="middle">6 Takes order, sends</text><text class="t" x="535" y="194" text-anchor="middle">ticket to kitchen</text>
+      <rect class="nd x" x="465" y="270" width="140" height="54" rx="5"/><text class="t" x="535" y="294" text-anchor="middle">7 Starts cooking only</text><text class="t" x="535" y="309" text-anchor="middle">now, from the ticket</text>
+      <rect class="nd x" x="640" y="270" width="140" height="54" rx="5"/><text class="t" x="710" y="294" text-anchor="middle">8 Dishes finish at</text><text class="t" x="710" y="309" text-anchor="middle">different times</text>
+      <rect class="nd" x="640" y="155" width="140" height="54" rx="5"/><text class="t" x="710" y="179" text-anchor="middle">9 Serves, later</text><text class="t" x="710" y="194" text-anchor="middle">brings the bill</text>
+      <rect class="nd" x="805" y="40" width="140" height="54" rx="5"/><text class="t" x="875" y="64" text-anchor="middle">10 Eats, pays,</text><text class="t" x="875" y="79" text-anchor="middle">leaves</text>
+      <rect class="nd x" x="805" y="155" width="140" height="54" rx="5"/><text class="t" x="875" y="179" text-anchor="middle">11 Clears the table,</text><text class="t" x="875" y="194" text-anchor="middle">then notices it is free</text>
+      <rect class="nd x" x="465" y="385" width="340" height="54" rx="5"/><text class="t" x="635" y="409" text-anchor="middle">12 Sees takings after the fact. No record of waits,</text><text class="t" x="635" y="424" text-anchor="middle">walk-aways, no-shows or real cook times</text>
+
+      <path class="ar" d="M175 94V155"/>
+      <path class="ar" d="M245 182H265V67H285"/>
+      <path class="ar d" d="M245 182H285"/>
+      <path class="ar" d="M425 182H445V67H465"/>
+      <path class="ar" d="M535 94V155"/>
+      <path class="ar" d="M535 209V270"/>
+      <path class="ar" d="M605 297H640"/>
+      <path class="ar" d="M710 270V209"/>
+      <path class="ar" d="M780 182H792V67H805"/>
+      <path class="ar" d="M875 94V155"/>
+      <path class="ar d" d="M875 209V228H355V209"/>
+      <text class="t s" x="620" y="224" text-anchor="middle">next party is called only after the host notices</text>
+      <path class="ar d" d="M635 324V385"/>
+
+      <g><circle class="bn" cx="420" cy="44" r="11"/><text class="bn-t" x="420" y="48">B1</text></g>
+      <g><circle class="bn" cx="420" cy="159" r="11"/><text class="bn-t" x="420" y="163">B2</text></g>
+      <g><circle class="bn" cx="600" cy="274" r="11"/><text class="bn-t" x="600" y="278">B3</text></g>
+      <g><circle class="bn" cx="775" cy="274" r="11"/><text class="bn-t" x="775" y="278">B4</text></g>
+      <g><circle class="bn" cx="940" cy="159" r="11"/><text class="bn-t" x="940" y="163">B5</text></g>
+      <g><circle class="bn" cx="800" cy="389" r="11"/><text class="bn-t" x="800" y="393">B6</text></g>
+
+      <rect class="nd" x="105" y="480" width="22" height="14" rx="3"/><text class="t s" x="133" y="491">Step</text>
+      <rect class="nd x" x="185" y="480" width="22" height="14" rx="3"/><text class="t s" x="213" y="491">Step with a bottleneck</text>
+      <circle class="bn" cx="372" cy="487" r="8"/><text class="t s" x="386" y="491">Bottleneck, explained in the table below</text>
+    </svg>
+    <figcaption>AS-IS swimlane (generic, <em class="e a">Assumption</em>). Dashed arrows show waiting or feedback rather than a hand-off.</figcaption>
+  </figure>
+
+  <h3>Inefficiencies, bottlenecks and gaps</h3>
+  <div class="tw"><table>
+    <thead><tr><th class="k">Mark</th><th>Where</th><th>Inefficiency or gap</th><th>Evidence</th></tr></thead>
+    <tbody>
+      <tr><td class="k">B1</td><td>Step 3</td><td>The queue is invisible to the guest. Guests who cannot see position or duration balk or renege. Longer waits shorten later meals and delay return visits.</td><td><a class="c" href="research/sources.md">[S20]</a> (India); 48% find waiting the most stressful part, average wait about 21 minutes <a class="c" href="research/sources.md">[S31]</a> (US)</td></tr>
+      <tr><td class="k">B2</td><td>Steps 2 and 4</td><td>Wait quotes come from experience, not from the actual table-release schedule. Calls depend on the host noticing a free table. Called parties may not arrive and the table sits idle.</td><td>No-shows in reservation settings <a class="c" href="research/sources.md">[S32]</a> <a class="c" href="research/sources.md">[S23]</a>; transfer to a walk-in queue is an <em class="e a">Assumption</em>. Quote accuracy: <em class="e n">Evidence needed</em></td></tr>
+      <tr><td class="k">B3</td><td>Step 7</td><td>The kitchen starts only after seating and ordering, so the guest's second wait cannot overlap the first.</td><td>Structural; no source quantifies it for an Indian outlet. <em class="e n">Evidence needed</em></td></tr>
+      <tr><td class="k">B4</td><td>Step 8</td><td>Fixed prep estimates ignore order size and kitchen load; dishes for one table finish at different times.</td><td><a class="c" href="research/sources.md">[S34]</a></td></tr>
+      <tr><td class="k">B5</td><td>Step 11</td><td>Idle gap between guests leaving and the next party being called; seating choices waste spare seats or pass over parties.</td><td>One US 230-seat dinner house (2001 data) found "much of the slack" in the processes before and after the dining period: pre-process about 9 minutes, post-process about 10, between-customer about 4 minutes <a class="c" href="research/sources.md">[S26]</a>. A US case used for its method, not as an Indian benchmark. Magnitude for the target restaurant: <em class="e n">Evidence needed</em></td></tr>
+      <tr><td class="k">B6</td><td>Step 12</td><td>No data. The owner cannot see waits, abandonment, no-shows or real cook times, so cannot manage them. Over-production and unmanaged disposal go unmeasured.</td><td>Over-production <a class="c" href="research/sources.md">[S27]</a> (India, self-reported); waste programme returns of 7:1 <a class="c" href="research/sources.md">[S8]</a> (114 sites in 12 countries, not DineFlow-specific)</td></tr>
+    </tbody>
+  </table></div>
+
+  <div class="note"><strong>The size of the prize, honestly stated</strong>
+    <p>The only quantified revenue link found for dine-in waiting is a simulation of one Indian restaurant: eliminating waiting would raise total revenue by nearly 15%, flexible seating rules add up to 7.5%, and 20% more capacity could raise revenue by 7.7% <a class="c" href="research/sources.md">[S20]</a>. The study is a simulation from an abstract page, not an experiment, and "eliminating waiting" is an unreachable upper bound. Our inference (<em class="e a">Assumption</em>) is that an invisible queue has a measurable cost because reneging, return time and meal duration all respond to waiting.</p>
+  </div>
+  <p>Food waste context: global food waste was 1.05 billion tonnes in 2022, of which food service accounted for 290 million tonnes <a class="c" href="research/sources.md">[S5]</a> <a class="c" href="research/sources.md">[S6]</a>. India has only subnational household estimates <a class="c" href="research/sources.md">[S7]</a>. A vendor claim that 30-40% of prepared food never reaches the plate has no traceable citation and is not used <a class="c w" href="research/sources.md" title="weak source">[S36]</a>.</p>
+</section>
+
+<!-- ============================ 4 ============================ -->
+<section id="s4-opportunities">
+  <div class="sec-head"><span class="num">4</span><h2>Opportunities</h2><span class="tag">Addresses Guideline 3 (opportunities)</span></div>
+  <p>Each opportunity answers a bottleneck from section 3. The lever column separates process change from data and automation, because several of the highest-value moves need no software at all.</p>
+  <div class="tw"><table>
+    <thead><tr><th class="k">ID</th><th>Opportunity</th><th>Bottleneck</th><th>Lever</th><th>Evidence</th></tr></thead>
+    <tbody>
+      <tr><td class="k">O1</td><td>Make the queue visible: token, personal QR, live position and wait on the guest's phone</td><td>B1</td><td>Process and digital</td><td><a class="c" href="research/sources.md">[S20]</a> <a class="c" href="research/sources.md">[S21]</a> <a class="c" href="research/sources.md">[S31]</a></td></tr>
+      <tr><td class="k">O2</td><td>Replace gut-feel quotes with a forecast built from when tables will actually free up</td><td>B2</td><td>Data and rules</td><td>Value of accuracy: <em class="e n">Evidence needed</em>. Method is in <code>simulateQueue</code>.</td></tr>
+      <tr><td class="k">O3</td><td>Cut dead time from no-shows: hold a table for a grace period, then release it automatically</td><td>B2, B5</td><td>Process and rules</td><td>Reservation analogue <a class="c" href="research/sources.md">[S32]</a> <a class="c" href="research/sources.md">[S23]</a></td></tr>
+      <tr><td class="k">O4</td><td>Time the kitchen to the guest's expected seating, so food is ready on arrival and nothing is cooked early</td><td>B3, B4</td><td>Process redesign plus scheduling</td><td>No direct evidence. <em class="e n">Evidence needed</em>. Platform-scale prep-time estimation is precedent <a class="c" href="research/sources.md">[S34]</a>.</td></tr>
+      <tr><td class="k">O5</td><td>Learn real dish durations from Start and Ready taps instead of fixed estimates</td><td>B4</td><td>Data (ML)</td><td><a class="c" href="research/sources.md">[S34]</a> <a class="c" href="research/sources.md">[S30]</a>; accuracy on real data unproven</td></tr>
+      <tr><td class="k">O6</td><td>Suggest fair, best-fit seating and protect parties passed over too often</td><td>B5</td><td>Rules, human decision</td><td>Revenue-management framing and the seat-time segment method <a class="c" href="research/sources.md">[S26]</a>; seating rules effect up to 7.5% in simulation <a class="c" href="research/sources.md">[S20]</a></td></tr>
+      <tr><td class="k">O7</td><td>Give the owner waits, abandonment, no-shows, prep times and pre-order take-up from the same data</td><td>B6</td><td>Data</td><td>7 in 10 US operators say technology made them more efficient <a class="c" href="research/sources.md">[S9]</a></td></tr>
+      <tr><td class="k">O8</td><td>Stock-aware menu: dishes sell out when ingredients run short; recipes link sales to stock</td><td>B6</td><td>Data</td><td>Waste programme returns <a class="c" href="research/sources.md">[S8]</a>; Mumbai over-production <a class="c" href="research/sources.md">[S27]</a></td></tr>
+      <tr><td class="k">O9</td><td>Recognise returning guests by phone number (loyalty)</td><td>B6</td><td>Data</td><td>52% of US restaurants have a programme and 70% of those report more traffic <a class="c" href="research/sources.md">[S9]</a>; a vendor study says it is weaker at growing spend <a class="c w" href="research/sources.md" title="weak source">[S35]</a>, so we assume traffic only</td></tr>
+    </tbody>
+  </table></div>
+
+  <figure>
+    <svg viewBox="0 0 640 400" role="img" aria-labelledby="f3t f3d">
+      <title id="f3t">Opportunity prioritisation: value against effort</title>
+      <desc id="f3d">A two by two chart. High value and low effort: O1 queue visibility, O3 no-show release. High value and higher effort: O4 pre-order scheduling, O2 wait forecast. Medium value and low to medium effort: O6 seating suggestions, O7 owner data. Lower value: O5, O8, O9.</desc>
+      <rect x="60" y="20" width="270" height="170" fill="#dcefee"/><rect x="330" y="20" width="270" height="170" fill="#fff"/><rect x="60" y="190" width="270" height="170" fill="#fff"/><rect x="330" y="190" width="270" height="170" fill="#eef3f3"/>
+      <rect x="60" y="20" width="540" height="340" fill="none" stroke="#14262b"/>
+      <text class="t b" x="72" y="40">Do first</text><text class="t b" x="342" y="40">Plan carefully and prove</text><text class="t b" x="72" y="210">Cheap extras</text><text class="t b" x="342" y="210">Defer</text>
+      <text class="t s" x="330" y="384" text-anchor="middle">Effort to build and run (low to high)</text>
+      <text class="t s" x="16" y="190" transform="rotate(-90 16 190)" text-anchor="middle">Value to the business (low to high)</text>
+      <g class="t b">
+        <circle cx="130" cy="70" r="15" fill="#0b6e6e"/><text x="130" y="74" text-anchor="middle" fill="#fff">O1</text>
+        <circle cx="215" cy="125" r="15" fill="#0b6e6e"/><text x="215" y="129" text-anchor="middle" fill="#fff">O3</text>
+        <circle cx="400" cy="95" r="15" fill="#0b6e6e"/><text x="400" y="99" text-anchor="middle" fill="#fff">O2</text>
+        <circle cx="520" cy="65" r="15" fill="#0b6e6e"/><text x="520" y="69" text-anchor="middle" fill="#fff">O4</text>
+        <circle cx="150" cy="240" r="15" fill="#8a5200"/><text x="150" y="244" text-anchor="middle" fill="#fff">O7</text>
+        <circle cx="270" cy="265" r="15" fill="#8a5200"/><text x="270" y="269" text-anchor="middle" fill="#fff">O6</text>
+        <circle cx="420" cy="250" r="15" fill="#46595e"/><text x="420" y="254" text-anchor="middle" fill="#fff">O5</text>
+        <circle cx="500" cy="310" r="15" fill="#46595e"/><text x="500" y="314" text-anchor="middle" fill="#fff">O8</text>
+        <circle cx="200" cy="325" r="15" fill="#46595e"/><text x="200" y="329" text-anchor="middle" fill="#fff">O9</text>
+      </g>
+    </svg>
+    <figcaption>Placement is the team's judgement (<em class="e a">Assumption</em>), not a measurement. O1 and O3 need little software and can be tried with paper; O4 is the differentiator and the one with the least direct evidence, so it is the one to prove in a pilot.</figcaption>
+  </figure>
+</section>
+
+<!-- ============================ 5 ============================ -->
+<section id="s5-alternatives">
+  <div class="sec-head"><span class="num">5</span><h2>Alternative solutions</h2><span class="tag">Addresses Guideline 4</span></div>
+  <p>The guideline asks us to think beyond automation: consider process redesign and a mix of manual and automated tasks. We compared seven options. Costs below are list prices from vendors' own pages on 2026-12-11. They are not quotes and are not converted between currencies. Where no price was found we say so.</p>
+
+  <h3>The options</h3>
+  <div class="tw"><table>
+    <thead><tr><th class="k">Option</th><th>What it is</th><th>Cost basis</th></tr></thead>
+    <tbody>
+      <tr><td class="k"><b>A. Do nothing</b></td><td>Keep the paper or verbal waiting list and the current kitchen routine.</td><td>No cash cost. The cost of waiting remains: up to about 15% of revenue as an upper bound from one simulation <a class="c" href="research/sources.md">[S20]</a>.</td></tr>
+      <tr><td class="k"><b>B. Process redesign only</b></td><td>Numbered paper token, a host board showing table release times, a WhatsApp or phone call to the next party, a rule for how long a called table is held. No software.</td><td><em class="e a">Assumption</em> Staff time and printing; negligible cash. Phone numbers are still personal data <a class="c" href="research/sources.md">[S1]</a>.</td></tr>
+      <tr><td class="k"><b>C. Manual and automated mix</b></td><td>A waitlist SaaS for the queue and notifications; host and kitchen stay manual.</td><td>Waitwhile: free (50 visits a month); from US$31; from US$55; Enterprise custom. API on the Business plan. Queue and booking only. <a class="c" href="research/sources.md">[S40]</a></td></tr>
+      <tr><td class="k"><b>D. Low-code</b></td><td>Build the flows in Power Apps, Zoho Creator or AppSheet.</td><td>Power Apps Premium US$20 per user per month (US$12 at 2,000+ seats); per app US$5 per user per app per month; Power Automate US$15 per user per month; Dataverse US$40 per GB per month <a class="c" href="research/sources.md">[S43]</a> <a class="c" href="research/sources.md">[S44]</a>. Zoho Creator INR 720 / 1,800 / 2,220 per user per month, monthly billing; Standard allows one application <a class="c" href="research/sources.md">[S45]</a>. AppSheet US$5 / 10 / 20 per user per month; 2,500 rows per database on Starter and Core <a class="c" href="research/sources.md">[S46]</a>.</td></tr>
+      <tr><td class="k"><b>E. Buy a restaurant SaaS suite</b></td><td>Adopt a POS and operations suite that includes QR ordering, KDS and tokens.</td><td>Petpooja Base INR 12,000; Ops Manager Growth INR 20,000 (adds QR ordering, KDS, token management; no reservations or kiosk); Scale INR 30,000 (adds reservations, kiosk, 1,000 e-invoice credits). Ex-tax, billing period unstated, "indicative and subject to change" <a class="c" href="research/sources.md">[S37]</a>. Square US$0 / 49 / 149 per month; in-person 2.6% to 2.4% plus 15 cents; plus per-device monthly software subscriptions (not hardware prices): KDS app US$30 per month on Plus or US$20 on Premium; Kiosk US$99 per month; Kiosk Lite US$50 (Plus) or US$30 (Premium). The page lists no hardware purchase prices <a class="c" href="research/sources.md">[S39]</a>. TouchBistro from US$69 per month, hardware extra, or US$119 with hardware; KDS, reservations and loyalty are add-ons by quote <a class="c" href="research/sources.md">[S41]</a>. Restroworks: quote only <a class="c" href="research/sources.md">[S42]</a>. Toast, Yelp Guest Manager, DotPe, Eatsure: <em class="e n">Evidence needed</em> (pages blocked or not comparable).</td></tr>
+      <tr><td class="k"><b>F. Custom build</b></td><td>Build the full platform ourselves, as DineFlow does.</td><td>No unit price found for development. Hosting has list prices: DigitalOcean Droplets from US$4 per month <a class="c" href="research/sources.md">[S48]</a>, Amazon Lightsail from US$5 <a class="c" href="research/sources.md">[S50]</a>, managed PostgreSQL from US$15 <a class="c" href="research/sources.md">[S49]</a>. Team time and maintenance: <em class="e a">Assumption</em> (see the <a href="#s11-breakeven">illustrative break-even</a>). No authoritative build-versus-buy source was found; this trade-off is team judgement. <em class="e n">Evidence needed</em></td></tr>
+      <tr><td class="k"><b>G. Hybrid (recommended)</b></td><td>Process redesign first (option B as baseline and fallback); keep or buy billing and payments; build only the queue-to-kitchen layer; use a licensed payment aggregator; Power Automate for alerts.</td><td>Payments: Razorpay 2% plus 18% GST on the fee, about 2.36% <a class="c" href="research/sources.md">[S47]</a>. Build scope: <em class="e a">Assumption</em>; hosting list prices as in option F. Hardware: a tablet and a thermal printer have list prices in India (Samsung Galaxy Tab A11+ from INR 31,999 with a limited-period bank discount <a class="c" href="research/sources.md">[S51]</a>; Epson TM-T82X-461 printer INR 20,059 including tax, from a retailer listing <a class="c" href="research/sources.md">[S52]</a>); kiosk-class hardware: <em class="e n">Evidence needed</em>. TouchBistro says hardware is "required, not included" <a class="c" href="research/sources.md">[S41]</a>.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>Comparison</h3>
+  <p>Ratings are the team's judgement against the four criteria in the guideline plus fit (<em class="e a">Assumption</em>; not scored numerically because the weights would be arbitrary). Complexity is the effort to deliver and run; lower is better.</p>
+  <div class="tw"><table>
+    <thead><tr><th class="k">Option</th><th>Complexity</th><th>Cost</th><th>Scalability</th><th>Flexibility</th><th>Fit to the queue-to-kitchen aim</th></tr></thead>
+    <tbody>
+      <tr><td class="k"><b>A</b> Do nothing</td><td class="lv-good">None</td><td class="lv-good">No cash</td><td class="lv-poor">Does not scale; host attention is the limit</td><td class="lv-good">Nothing locked in</td><td class="lv-poor">None</td></tr>
+      <tr><td class="k"><b>B</b> Process redesign</td><td class="lv-good">Low</td><td class="lv-good">Low</td><td class="lv-poor">Low: one host, paper</td><td class="lv-good">High</td><td class="lv-mid">Partial: O1 and O3 by hand, no kitchen link</td></tr>
+      <tr><td class="k"><b>C</b> Waitlist SaaS mix</td><td class="lv-good">Low to medium</td><td class="lv-good">Known, low monthly <a class="c" href="research/sources.md">[S40]</a></td><td class="lv-mid">Medium</td><td class="lv-mid">Low to medium: vendor roadmap</td><td class="lv-mid">Partial: queue and booking only <a class="c" href="research/sources.md">[S40]</a></td></tr>
+      <tr><td class="k"><b>D</b> Low-code</td><td class="lv-mid">Medium</td><td class="lv-mid">Per-user licences; diners are anonymous external users, so a poor fit for the guest side (team inference)</td><td class="lv-mid">Medium; row and app limits <a class="c" href="research/sources.md">[S46]</a> <a class="c" href="research/sources.md">[S45]</a></td><td class="lv-mid">Medium</td><td class="lv-mid">Partial: good for back-office, weak for public flow. External-user licensing: <em class="e n">Evidence needed</em></td></tr>
+      <tr><td class="k"><b>E</b> SaaS suite</td><td class="lv-good">Low to medium</td><td class="lv-mid">Known recurring; extras as per-device monthly subscriptions <a class="c" href="research/sources.md">[S37]</a> <a class="c" href="research/sources.md">[S39]</a> <a class="c" href="research/sources.md">[S41]</a></td><td class="lv-good">High, vendor-run</td><td class="lv-poor">Low: vendor features</td><td class="lv-mid">Partial: tokens and QR ordering exist at Petpooja Growth; queue-timed cooking not seen in the pages read (not a market scan) <em class="e n">Evidence needed</em></td></tr>
+      <tr><td class="k"><b>F</b> Full custom build</td><td class="lv-poor">High</td><td class="lv-mid">Unknown; team time <em class="e a">Assumption</em></td><td class="lv-poor">Low as built (single process); high only after re-platforming</td><td class="lv-good">High</td><td class="lv-good">High</td></tr>
+      <tr><td class="k"><b>G</b> Hybrid</td><td class="lv-mid">Medium</td><td class="lv-mid">Lower than F: smaller build, bought commodity parts</td><td class="lv-mid">Medium to high</td><td class="lv-good">High</td><td class="lv-good">High</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>Recommendation and reasoning</h3>
+  <ol>
+    <li><b>Fit is a gate, not a weight.</b> An option that cannot connect the queue to the kitchen cannot meet the aim however cheap it is. That leaves F, G and, only if a feature-gap check shows it, E.</li>
+    <li><b>Start with B, because it is the control.</b> Paper tokens and a host board are nearly free and test the premise that visibility and a held-table rule reduce walk-aways. They also produce the baseline that the KPIs in section 11 need. If B delivers most of the benefit, stop.</li>
+    <li><b>Build only what is distinctive.</b> The differentiator is scheduling dishes against a queue forecast. Billing, payments and tax are commodity. The PoC also includes inventory, loyalty and a floor-plan editor. In a production plan these overlap with POS functions and are candidates to drop or to buy, not to maintain.</li>
+    <li><b>Keep the human where judgement matters.</b> The system suggests seating; the host decides. This answers the staff-adoption risk <a class="c" href="research/sources.md">[S28]</a> and the guideline's call for a manual and automated mix.</li>
+    <li><b>Why not low-code?</b> It suits staff-facing admin screens, but guests are anonymous and numerous, and pricing is per user <a class="c" href="research/sources.md">[S43]</a> <a class="c" href="research/sources.md">[S45]</a> <a class="c" href="research/sources.md">[S46]</a>. We did not research external-user licensing, so this reasoning is provisional.</li>
+    <li><b>Why not simply buy?</b> We did not find queue-timed cooking in the SaaS pages read, but that is not an exhaustive market scan. A feature-gap check against Petpooja Growth and Scale, Square and TouchBistro is the first task before any build is committed. The PoC integrates with no POS today, which is a real gap for option G.</li>
+  </ol>
+  <div class="warn"><strong>Honest limit</strong><p>The PoC implements option F's breadth (a full platform), while the recommendation is option G's narrower core. The code shows what is possible; the recommendation says what we would carry into production.</p></div>
+</section>
+
+<!-- ============================ 6 ============================ -->
+<section id="s6-to-be">
+  <div class="sec-head"><span class="num">6</span><h2>TO-BE process and transformation blueprint</h2><span class="tag">Addresses Guideline 5</span></div>
+
+  <figure>
+    <svg viewBox="0 0 1040 520" role="img" aria-labelledby="f4t f4d">
+      <title id="f4t">TO-BE swimlane with automated, human-confirmed and manual steps</title>
+      <desc id="f4d">Five lanes: guest, host, DineFlow system, kitchen, owner. The guest registers, the system issues a token and forecasts the wait, the guest pre-orders and pays, the system schedules dishes backwards from the expected seating time and re-plans, the kitchen sees scheduled dishes, the host allocates a table on the system's suggestion, the guest is notified, the host confirms seating, the kitchen presses start, ready and served, and the owner reviews KPIs.</desc>
+      <rect class="lane" x="0" y="10" width="1040" height="92"/><rect class="lane alt" x="0" y="102" width="1040" height="92"/><rect class="lane" x="0" y="194" width="1040" height="92"/><rect class="lane alt" x="0" y="286" width="1040" height="92"/><rect class="lane" x="0" y="378" width="1040" height="92"/>
+      <text class="lane-l" x="10" y="60">Guest</text><text class="lane-l" x="10" y="150">Host</text><text class="lane-l" x="10" y="236">DineFlow</text><text class="lane-l" x="10" y="251">system</text><text class="lane-l" x="10" y="334">Kitchen</text><text class="lane-l" x="10" y="424">Owner</text>
+
+      <rect class="nd" x="100" y="28" width="135" height="56" rx="5"/><text class="t" x="167" y="52" text-anchor="middle">1 Registers at the</text><text class="t" x="167" y="67" text-anchor="middle">kiosk or on a phone</text>
+      <rect class="nd a" x="250" y="212" width="135" height="56" rx="5"/><text class="t" x="317" y="236" text-anchor="middle">2 Token, personal QR,</text><text class="t" x="317" y="251" text-anchor="middle">wait forecast</text>
+      <rect class="nd" x="400" y="28" width="135" height="56" rx="5"/><text class="t" x="467" y="52" text-anchor="middle">3 Sees position and</text><text class="t" x="467" y="67" text-anchor="middle">wait; pre-orders, pays</text>
+      <rect class="nd a" x="550" y="212" width="135" height="56" rx="5"/><text class="t" x="617" y="236" text-anchor="middle">4 Schedules each dish</text><text class="t" x="617" y="251" text-anchor="middle">to finish at seating</text>
+      <rect class="nd a" x="700" y="212" width="135" height="56" rx="5"/><text class="t" x="767" y="236" text-anchor="middle">5 Re-plans if the</text><text class="t" x="767" y="251" text-anchor="middle">seating time moves</text>
+      <rect class="nd a" x="700" y="304" width="135" height="56" rx="5"/><text class="t" x="767" y="328" text-anchor="middle">6 Shows dishes as</text><text class="t" x="767" y="343" text-anchor="middle">Scheduled, none early</text>
+      <rect class="nd h" x="700" y="120" width="135" height="56" rx="5"/><text class="t" x="767" y="144" text-anchor="middle">7 Table frees: system</text><text class="t" x="767" y="159" text-anchor="middle">suggests, host allocates</text>
+      <rect class="nd" x="850" y="28" width="135" height="56" rx="5"/><text class="t" x="917" y="52" text-anchor="middle">8 Notified, walks to</text><text class="t" x="917" y="67" text-anchor="middle">host; later eats, reorders</text>
+      <rect class="nd h" x="850" y="120" width="135" height="56" rx="5"/><text class="t" x="917" y="144" text-anchor="middle">9 Host confirms seating:</text><text class="t" x="917" y="159" text-anchor="middle">dishes released</text>
+      <rect class="nd" x="850" y="304" width="135" height="56" rx="5"/><text class="t" x="917" y="328" text-anchor="middle">10 Chef presses Start,</text><text class="t" x="917" y="343" text-anchor="middle">Ready, Served</text>
+      <rect class="nd h" x="550" y="396" width="435" height="56" rx="5"/><text class="t" x="767" y="420" text-anchor="middle">11 Owner reviews KPIs, retrains or switches off the prep-time model,</text><text class="t" x="767" y="435" text-anchor="middle">sets rules; optional Power Automate alerts reach the manager</text>
+
+      <path class="ar" d="M167 84V240H250"/>
+      <path class="ar" d="M317 212V56H400"/>
+      <path class="ar" d="M467 84V240H550"/>
+      <path class="ar" d="M685 240H700"/>
+      <path class="ar" d="M767 268V304"/>
+      <path class="ar" d="M767 212V176"/>
+      <path class="ar" d="M835 148H842V56H850"/>
+      <path class="ar" d="M917 84V120"/>
+      <path class="ar" d="M917 176V304"/>
+      <path class="ar" d="M917 360V396"/>
+      <path class="ar d" d="M617 268V396"/>
+
+      <rect class="nd a" x="100" y="488" width="22" height="14" rx="3"/><text class="t s" x="128" y="499">Automated by the system</text>
+      <rect class="nd h" x="290" y="488" width="22" height="14" rx="3"/><text class="t s" x="318" y="499">Human decides, system suggests or reports</text>
+      <rect class="nd" x="560" y="488" width="22" height="14" rx="3"/><text class="t s" x="588" y="499">Manual action by a person or the guest</text>
+    </svg>
+    <figcaption>TO-BE swimlane for the queue-to-kitchen journey. Dashed arrow: the schedule and queue data feed the owner's dashboard. The step numbers are used in the table below.</figcaption>
+  </figure>
+
+  <h3>Which steps stay manual and which are automated</h3>
+  <div class="tw"><table>
+    <thead><tr><th class="k">Step</th><th>Who decides or acts</th><th>Mode</th><th>How it works in the code</th></tr></thead>
+    <tbody>
+      <tr><td class="k">1</td><td>Guest enters phone number and party size</td><td>Manual, self-service</td><td><code>joinQueue</code> (<code>src/lib/actions.js</code>). If a free table fairly belongs to the new party, <code>joinQueue</code> calls <code>allocateTable</code> itself; the host still confirms seating.</td></tr>
+      <tr><td class="k">2</td><td>System</td><td>Automated</td><td>24-random-byte personal link (<code>newSessionToken</code>), forecast from <code>predictWait</code> / <code>simulateQueue</code> (<code>src/lib/engines.js</code>). The forecast is rule-based, not learned.</td></tr>
+      <tr><td class="k">3</td><td>Guest chooses dishes and pays</td><td>Manual, self-service</td><td><code>createOrder</code>, <code>payOrder</code>. Payment is simulated in the PoC; production would use a licensed aggregator <a class="c" href="research/sources.md">[S3]</a>.</td></tr>
+      <tr><td class="k">4</td><td>System</td><td>Automated</td><td><code>schedulePreorderTasks</code> sets each dish's start so it is ready at the expected seating time, longest dish first.</td></tr>
+      <tr><td class="k">5</td><td>System</td><td>Automated</td><td><code>housekeeping</code> every 5 seconds re-plans when the expected seating time moves by a minute or more, unless the kitchen has overridden the dish.</td></tr>
+      <tr><td class="k">6</td><td>System</td><td>Automated</td><td>Dishes stay <em>scheduled</em> until their start time, then become <em>received</em>.</td></tr>
+      <tr><td class="k">7</td><td>Host</td><td>Human decides</td><td>Staff press "Guests left" (<code>endSession</code>); cleaning ends automatically after <code>cleaningMinutes</code>; <code>suggestEntryForTable</code> proposes the party; the host calls <code>allocateTable</code>. A called party that does not arrive within the grace period is released automatically (<code>autoNoShow</code>, can be turned off).</td></tr>
+      <tr><td class="k">8</td><td>System notifies; guest walks over</td><td>Automated notice, manual action</td><td>In-app notices only; there is no SMS in the code.</td></tr>
+      <tr><td class="k">9</td><td>Host</td><td>Human confirms</td><td><code>seatEntry</code> links orders to the table and releases still-scheduled dishes.</td></tr>
+      <tr><td class="k">10</td><td>Chef</td><td>Manual</td><td><code>setTaskStatus</code>: Start, Ready, Served. The taps also produce the measured durations used to train the prep-time model.</td></tr>
+      <tr><td class="k">11</td><td>Owner</td><td>Human decides</td><td>Analytics (<code>computeAnalytics</code>), retrain or disable the model (<code>retrainPrepModel</code>, <code>setPrepModelEnabled</code>), settings. Alerts via <code>checkAlerts</code> in <code>server/server.mjs</code>.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>Solution framework and key components</h3>
+  <div class="tw"><table>
+    <thead><tr><th>Layer</th><th>Components</th><th>Responsibility</th></tr></thead>
+    <tbody>
+      <tr><td>Channels</td><td>Kiosk page (<code>/kiosk</code>), customer phone (personal link, menu, order tracking), staff dashboard, kitchen display, admin and analytics</td><td>Capture decisions and show a role-appropriate live view of one shared state.</td></tr>
+      <tr><td>Rules</td><td>Queue and fair seating, wait forecast, kitchen plan and pre-order scheduler, prep-time model, inventory, loyalty, analytics (<code>src/lib/</code>)</td><td>All business logic; the same code runs on the server (authoritative) and in the browser.</td></tr>
+      <tr><td>Data</td><td>One state object persisted to a JSON file (PoC); relational design in <code>db/</code> (production path)</td><td>Single source of truth for all screens.</td></tr>
+      <tr><td>Integrations</td><td>Power Automate webhook (outbound alerts), Cloudflare quick tunnel (public link), licensed payment aggregator (not built)</td><td>Connect to existing business tooling without handling card data.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>Transformation enablers beyond the software</h3>
+  <ul>
+    <li><b>Role change.</b> The host moves from keeping a list to handling exceptions and making seating decisions. Kitchen staff must press Start and Ready consistently or the timing model learns nothing. Both need training and an honest explanation of why.</li>
+    <li><b>Process rules.</b> How long a called table is held; when a pre-order may be cancelled; who may override the schedule. These are management decisions, not code.</li>
+    <li><b>Data governance.</b> A consent notice and purpose for phone numbers, a retention rule, an owner for data requests <a class="c" href="research/sources.md">[S1]</a>. Not built in the PoC.</li>
+    <li><b>Measurement.</b> Baseline first, then the KPIs in <a href="#s11-kpis">section 11</a>.</li>
+  </ul>
+  <p>Architecture detail (context, containers, data flows, scheduling algorithm) is in <a href="architecture.html">architecture.html</a>.</p>
+</section>
+
+<!-- ============================ 7 ============================ -->
+<section id="s7-scope">
+  <div class="sec-head"><span class="num">7</span><h2>Scope, integrations and non-goals</h2><span class="tag">Addresses Guideline 5 (integrations scope)</span></div>
+
+  <h3>Scope</h3>
+  <div class="tw"><table>
+    <thead><tr><th>In the proof of concept</th><th>In a first production pilot</th><th>Later</th></tr></thead>
+    <tbody><tr>
+      <td><ul>
+        <li>Kiosk registration, token and personal QR</li>
+        <li>Live queue page, wait forecast with confidence</li>
+        <li>Menu, cart, pre-order, simulated payment</li>
+        <li>Backwards-scheduled kitchen plan with overrides</li>
+        <li>Table QR ordering after seating</li>
+        <li>Staff queue and table board with fairness suggestions</li>
+        <li>Kitchen display by station or order</li>
+        <li>Admin: menu, recipes, inventory, floor plan, prep-time model, loyalty, settings</li>
+        <li>Analytics (10 KPIs) on synthetic history</li>
+        <li>Optional Power Automate alerts, optional tunnel</li>
+      </ul></td>
+      <td><ul>
+        <li>Queue visibility and wait forecast with a measured baseline</li>
+        <li>Held-table and no-show rule</li>
+        <li>Pre-order and scheduling with a licensed payment aggregator</li>
+        <li>A database instead of the JSON file, hashed secrets, rotated credentials</li>
+        <li>DPDP consent notice, retention and erasure</li>
+        <li>Per-user staff accounts, audit log</li>
+        <li>Instrumented Start/Ready taps for real cook times</li>
+      </ul></td>
+      <td><ul>
+        <li>POS and billing integration</li>
+        <li>Reservations</li>
+        <li>Learned wait model (the <code>setWaitModel</code> seam exists)</li>
+        <li>Multi-outlet</li>
+        <li>SMS or WhatsApp notices</li>
+      </ul></td>
+    </tr></tbody>
+  </table></div>
+
+  <h3>Integrations</h3>
+  <div class="tw"><table>
+    <thead><tr><th>Integration</th><th>Purpose</th><th>State in the PoC</th><th>Production approach</th></tr></thead>
+    <tbody>
+      <tr><td>Payments via a licensed aggregator</td><td>Take pre-order and table payment without handling card data</td><td>Simulated. <code>payOrder</code> accepts an outcome; the server forces <code>mode: 'demo'</code> (<code>server/server.mjs</code>); no provider, no card data. <em class="e c">Code-verified</em></td><td>Hosted or redirect checkout with a licensed PA; signed callbacks mapped to the existing idempotency keys. The PA bears PCI-DSS duties, but DineFlow must never store card data <a class="c" href="research/sources.md">[S3]</a>. Fees about 2.36% all-in at one vendor's list price <a class="c" href="research/sources.md">[S47]</a>.</td></tr>
+      <tr><td>Power Automate webhook</td><td>Alerts to the manager (Teams, email, Excel) without code changes</td><td>Optional, off by default. Five events: <code>queue_threshold_exceeded</code>, <code>kitchen_order_delayed</code>, <code>payment_failed</code>, <code>customer_no_show</code>, <code>table_available</code>. One-way, 5 s timeout, errors ignored. Not tested against a live flow; two events are not covered by tests. <em class="e c">Code-verified</em></td><td>Keep it best-effort for alerts; add retry and a dead-letter log if alerts become operationally critical. See <a href="adr/0007-power-automate-webhook-alerts.md">ADR 0007</a>.</td></tr>
+      <tr><td>Public tunnel</td><td>QR codes that open from any network</td><td>Optional Cloudflare quick tunnel through <code>scripts/online.mjs</code>. Free, no account, address changes each run, no uptime guarantee. Tested only with a stand-in. <em class="e c">Code-verified</em></td><td>A fixed address on an always-on host or a named tunnel with a domain; set as "Public base URL". See <a href="adr/0006-lan-and-cloudflare-tunnel-deployment.md">ADR 0006</a>.</td></tr>
+      <tr><td>Supabase mirror</td><td>Share state for static hosting in browser-only mode</td><td>Inert unless <code>VITE_SUPABASE_*</code> is set at build time (<code>src/lib/sync.js</code>); not used by the running demo. <em class="e c">Code-verified</em></td><td>Replace with the relational design in <code>db/</code> behind the same action layer. See <a href="adr/0001-json-file-store-instead-of-database.md">ADR 0001</a>.</td></tr>
+      <tr><td>POS, SMS, reservations</td><td>Billing integration; messaging; future bookings</td><td>Not built. No SMS code anywhere; reservations are disabled (<code>reservationsEnabled: false</code>).</td><td>Out of scope for the pilot.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>Non-goals</h3>
+  <ul>
+    <li>Proving a business benefit with synthetic data.</li>
+    <li>Replacing a POS or accounting system.</li>
+    <li>Reservations, delivery, aggregator marketplaces.</li>
+    <li>Handling card data, ever.</li>
+    <li>Customer accounts with passwords or SMS verification in the PoC (<a href="adr/0005-demo-mode-without-customer-accounts.md">ADR 0005</a>).</li>
+    <li>Hardened internet hosting in the PoC. It is a LAN demo server.</li>
+    <li>A learned wait forecast. The wait forecast is rule-based by design until real data exists.</li>
+  </ul>
+</section>
+
+<!-- ============================ 8 ============================ -->
+<section id="s8-requirements">
+  <div class="sec-head"><span class="num">8</span><h2>User stories and requirements</h2><span class="tag">Addresses Guideline 5 (blueprint) and supports Guideline 10</span></div>
+  <p>Every row is tied to what the application really does. "Verified by" names the check in <code>scripts/test-engines.mjs</code> (logic) or <code>scripts/test-server.mjs</code> (server, roles, API). Status values are literal: <em class="e c">Tested</em> means a named automated check passes; <em class="e a">Not tested</em> means the feature exists but no automated check covers it; <em class="e n">Not built</em> means it does not exist. The browser end-to-end test (<code>scripts/e2e.cjs</code>) is not counted because it cannot run here (section 12).</p>
+
+  <h3>Diner</h3>
+  <div class="tw"><table>
+    <thead><tr><th class="k">ID</th><th>User story</th><th>Acceptance criteria</th><th>Implementation</th><th>Verified by, status</th></tr></thead>
+    <tbody>
+      <tr><td class="k">R1</td><td>As a diner I join the queue without an app or account, so I get a place and a token.</td><td>A valid 10-digit Indian mobile number and a party size within the largest table gives a token (for example Q024) and a personal link containing no phone number.</td><td><code>joinQueue</code> in <code>src/lib/actions.js</code>; <code>src/pages/Kiosk.jsx</code>, <code>JoinQueue.jsx</code></td><td>engines: "gets token Q024", "personal session token is long and random", "session token does not contain the phone number"; server: "join works without login". <em class="e c">Tested</em></td></tr>
+      <tr><td class="k">R2</td><td>As a diner I see my position and an honest wait estimate, so I can decide whether to stay.</td><td>The page shows groups ahead, wait minutes and a confidence level (high, medium, low) that falls as groups ahead grow.</td><td><code>ruleBasedWaitModel</code>, <code>predictEntry</code> in <code>engines.js</code>; <code>QueueSession.jsx</code></td><td>engines: "possible and 3 groups ahead", "wait is not queue position × constant". Accuracy against real waits: not measured. <em class="e c">Tested</em> (logic only)</td></tr>
+      <tr><td class="k">R3</td><td>As a diner I cannot have my place taken by someone typing my number.</td><td>A second registration with a number already queued is refused and no link is handed over.</td><td><code>joinQueue</code></td><td>server: "duplicate phone refused". <em class="e c">Tested</em></td></tr>
+      <tr><td class="k">R4</td><td>As a diner I can leave the queue myself.</td><td>Cancel works only with my own secret; someone else's entry is refused (403).</td><td><code>authorize</code> and <code>cancelEntry</code></td><td>server: "customer cannot cancel someone else's entry", "customer cannot cancel without the secret". <em class="e c">Tested</em></td></tr>
+      <tr><td class="k">R5</td><td>As a diner I pre-order and pay while waiting, so my food is ready when I sit.</td><td>After payment each dish is scheduled, not sent to the kitchen; every dish is ready at the expected seating time within one minute; nothing starts before now or more than the early window.</td><td><code>createOrder</code>, <code>payOrder</code>, <code>schedulePreorderTasks</code></td><td>engines: "4 tasks scheduled (not sent immediately)", "every dish is ready at seating time (± 1 min)", "nothing is prepared excessively early (≤ max-early window)". <em class="e c">Tested</em> (against the simulated forecast)</td></tr>
+      <tr><td class="k">R6</td><td>As a diner a double tap never charges or orders twice.</td><td>A repeated submit returns the same order; a second payment on a paid order is a no-op.</td><td><code>createOrder</code> (<code>clientRequestId</code>), <code>payOrder</code> (<code>idempotencyKey</code>)</td><td>engines: "duplicate submit returns same order", "second payment attempt on paid order ignored"; server: "double submit returns the same order". <em class="e c">Tested</em></td></tr>
+      <tr><td class="k">R7</td><td>As a diner my food timing follows my real seating time.</td><td>When the expected seating time moves, scheduled dishes move; a dish the kitchen has overridden is left alone.</td><td><code>housekeeping</code>, <code>rescheduleEntryOrders</code></td><td>engines: "moving the seating time moves the schedule", "overridden dish is not rescheduled". <em class="e c">Tested</em></td></tr>
+      <tr><td class="k">R8</td><td>As a seated diner I order more from my phone or the table QR.</td><td>A table order goes straight to the kitchen with the table number; refused if the table has no active seating session.</td><td><code>createOrder</code> type <code>qr</code>; <code>TableOrder.jsx</code></td><td>engines: "QR order goes straight to kitchen with table"; server: "QR table order allowed for the seated table". <em class="e c">Tested</em>. Table orders carry no ownership check; see <a href="architecture.html#s6-security">architecture, security</a>.</td></tr>
+      <tr><td class="k">R9</td><td>As a returning diner my points follow my phone number.</td><td>Welcome bonus, points per spend, tiers, rewards redeemable at pre-order checkout; I can see only my own balance.</td><td><code>src/lib/loyalty.js</code>, <code>settleLoyalty</code>, <code>myLoyalty</code></td><td>engines: "points earned on the paid amount (1 per ₹10)", "customer sees own balance with the personal link"; server: "no link → no loyalty data". <em class="e c">Tested</em>. No phone verification, so abusable (<a href="adr/0005-demo-mode-without-customer-accounts.md">ADR 0005</a>).</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>Host and kitchen</h3>
+  <div class="tw"><table>
+    <thead><tr><th class="k">ID</th><th>User story</th><th>Acceptance criteria</th><th>Implementation</th><th>Verified by, status</th></tr></thead>
+    <tbody>
+      <tr><td class="k">R10</td><td>As a host I get a fair, best-fit suggestion when a table frees, and I make the call.</td><td>A table for 2 goes to a party of 2, not a party of 6; a party skipped <code>maxSkips</code> times is protected.</td><td><code>suggestEntryForTable</code>, <code>allocateTable</code>; <code>Staff.jsx</code></td><td>engines: "table for 2 goes to party of 2, not the group of 6", "Q022 called, T03 reserved". <em class="e c">Tested</em></td></tr>
+      <tr><td class="k">R11</td><td>As a host I do not hold a table for a party that never arrives.</td><td>After the grace period without response, the party becomes a no-show and the table is released.</td><td><code>housekeeping</code>, <code>cancelEntry</code> by <code>system</code></td><td>engines: "no response within grace period → no-show, table released". <em class="e c">Tested</em>. The <code>customer_no_show</code> alert is not covered.</td></tr>
+      <tr><td class="k">R12</td><td>As a host I can replace a lost or leaked personal QR.</td><td>New secret issued; old one stops working.</td><td><code>renewSession</code></td><td>engines: "renewSession changes the secret". <em class="e c">Tested</em></td></tr>
+      <tr><td class="k">R13</td><td>As a cook I see dishes by station with start times and press Start, Ready and Served.</td><td>Valid status transitions only; the order becomes ready when all dishes are ready; the guest sees an in-app notice.</td><td><code>setTaskStatus</code>; <code>Kitchen.jsx</code></td><td>engines: "order ready when all dishes ready"; server: "kitchen marks it preparing then ready", "customer sees the in-app 'order ready' update". <em class="e c">Tested</em></td></tr>
+      <tr><td class="k">R14</td><td>As a cook I can mark a dish out of stock.</td><td>The dish is cancelled, hidden from the menu and refunded (test), and the guest is told.</td><td><code>reportUnavailable</code></td><td>engines: "dish cancelled, hidden from menu, refunded". <em class="e c">Tested</em></td></tr>
+      <tr><td class="k">R15</td><td>As a cook I can delay or rush a dish and the plan respects me.</td><td>Delaying or starting a scheduled dish early marks it as an override and the scheduler leaves it alone.</td><td><code>delayTask</code>, <code>startTaskNow</code>, <code>setTaskPriority</code></td><td>engines: "kitchen override locks the dish". <em class="e c">Tested</em></td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>Owner and admin</h3>
+  <div class="tw"><table>
+    <thead><tr><th class="k">ID</th><th>User story</th><th>Acceptance criteria</th><th>Implementation</th><th>Verified by, status</th></tr></thead>
+    <tbody>
+      <tr><td class="k">R16</td><td>As an owner I manage the menu, recipes and stock, and dishes sell out when an ingredient runs short.</td><td>Paying uses up recipe ingredients; cancelling before cooking puts them back; a shared ingredient is checked across the whole cart.</td><td><code>src/lib/inventory.js</code>, <code>admin-actions.js</code></td><td>engines: "paying uses up the recipe ingredients", "cancelling before cooking puts ingredients back", "shared ingredient checked across the whole cart". <em class="e c">Tested</em></td></tr>
+      <tr><td class="k">R17</td><td>As an owner I can see how the prep-time model performs, retrain it or switch it off.</td><td>Held-out error against the standard-time rule is shown; with fewer than 40 finished dishes there is no model and standard times apply.</td><td><code>src/lib/ml.js</code>; <code>AdminPrepAI</code> in <code>AdminOps.jsx</code></td><td>engines: "model beats the standard times on unseen orders", "too little data → no model (falls back to standard times)", "admin can retrain"; server: "retrain works for admin". <em class="e c">Tested</em> (on synthetic data)</td></tr>
+      <tr><td class="k">R18</td><td>As an owner I see waits, abandonment, pre-order take-up, prep times and revenue.</td><td>Ten KPIs and charts computed from the shared state.</td><td><code>src/lib/analytics.js</code>; <code>Analytics.jsx</code></td><td><code>computeAnalytics</code> is not referenced by either test script. <em class="e a">Not tested</em>. The page labels its data as demonstration data.</td></tr>
+      <tr><td class="k">R19</td><td>As an owner I receive alerts when the queue is long, a dish is late, payment fails, a party no-shows or a table frees.</td><td>Webhook POST with no phone numbers; failures never affect the restaurant.</td><td><code>checkAlerts</code>, <code>sendAlert</code> in <code>server.mjs</code></td><td>server: "table-available event reached the webhook", "queue-threshold event reached the webhook", "failed-payment event reached the webhook", "webhook payload has no phone numbers". <em class="e c">Tested</em> against a local mock only; <code>kitchen_order_delayed</code> and <code>customer_no_show</code> untested.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>Non-functional requirements</h3>
+  <div class="tw"><table>
+    <thead><tr><th class="k">ID</th><th>Requirement</th><th>Implementation</th><th>Verified by, status</th></tr></thead>
+    <tbody>
+      <tr><td class="k">N1</td><td>Role enforcement on the server: the public, kitchen and staff cannot perform actions above their role.</td><td><code>authorize</code>, <code>PUBLIC_ACTIONS</code>, <code>KITCHEN_ACTIONS</code>, <code>ADMIN_ACTIONS</code></td><td>server: "anonymous cannot allocate a table", "kitchen cannot change the menu", "staff cannot change settings". <em class="e c">Tested</em></td></tr>
+      <tr><td class="k">N2</td><td>Data minimisation by role: the public and kitchen never receive phone numbers, secrets or payments; staff, kitchen and public never receive recipes or stock.</td><td><code>view(role)</code></td><td>server: "public state has no phone numbers", "kitchen sees no phones", "public state has no personal-link secrets". <em class="e c">Tested</em></td></tr>
+      <tr><td class="k">N3</td><td>Abuse limits: login throttling, request size limit.</td><td><code>limited()</code>, <code>readBody</code></td><td>server: "repeated bad logins are throttled", "oversized request refused". <em class="e c">Tested</em></td></tr>
+      <tr><td class="k">N4</td><td>State survives a restart; logins do not.</td><td><code>persistNow</code>, <code>loadOrSeed</code></td><td>server: "state survives a restart", "logins do not survive restart (re-login needed)". <em class="e c">Tested</em></td></tr>
+      <tr><td class="k">N5</td><td>Every change reaches every open screen with revisions that only go up.</td><td>SSE <code>broadcast</code>, <code>meta.rev</code></td><td>server: "every change is pushed to open screens", "revisions only go up". <em class="e c">Tested</em></td></tr>
+      <tr><td class="k">N6</td><td>No card data stored; payment simulated and mode cannot be spoofed.</td><td><code>safeArgs.mode = 'demo'</code></td><td>server: "payment mode is always the simulated one". <em class="e c">Tested</em></td></tr>
+      <tr><td class="k">N7</td><td>DPDP consent notice, purpose, retention and erasure.</td><td>None.</td><td><em class="e n">Not built</em></td></tr>
+      <tr><td class="k">N8</td><td>Real payments, SMS, reservations, per-user staff accounts, audit log.</td><td>None.</td><td><em class="e n">Not built</em></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<!-- ============================ 9 ============================ -->
+<section id="s9-technology">
+  <div class="sec-head"><span class="num">9</span><h2>Technology choices summary</h2><span class="tag">Addresses Guidelines 6 and 7</span></div>
+  <p>The full strategy, with alternatives rejected and the four criteria scored for each choice, is in <a href="architecture.html#tech-selection">architecture.html#tech-selection</a>. The principle behind it: buy commodity, build the differentiator, keep every choice reversible behind a seam (the store, the wait model, the prep model, the payment call). Where the repository does not show why a choice was made, the decision records say "rationale to confirm with team", and so do we.</p>
+  <div class="tw"><table>
+    <thead><tr><th>Need</th><th>Choice</th><th>Main alternative</th><th>Deciding reason as far as the repo shows</th><th>Record</th></tr></thead>
+    <tbody>
+      <tr><td>Shared state and storage</td><td>One JSON file behind a single Node process</td><td>PostgreSQL or Supabase (designed in <code>db/</code>, not wired)</td><td>No install, no account, offline, easy to reset. Scaling limit accepted.</td><td><a href="adr/0001-json-file-store-instead-of-database.md">0001</a></td></tr>
+      <tr><td>Queue-to-kitchen logic</td><td>Backwards scheduling over per-chef lanes</td><td>Send at payment; send at seating</td><td>Option 1 serves cold food, option 2 removes the benefit.</td><td><a href="adr/0002-queue-to-kitchen-scheduler.md">0002</a></td></tr>
+      <tr><td>Dish duration</td><td>Ridge regression in plain JavaScript</td><td>Standard times only; per-dish average; ML library or hosted service</td><td>No dependency, trains in milliseconds, runs on server and browser.</td><td><a href="adr/0003-ridge-regression-prep-time-model.md">0003</a></td></tr>
+      <tr><td>Guest and staff access</td><td>QR secret for guests; HttpOnly cookie roles for staff</td><td>SMS or OTP; phone number alone; per-person accounts</td><td>No SMS provider; no app or password for guests.</td><td><a href="adr/0004-qr-session-and-httponly-cookie-roles.md">0004</a></td></tr>
+      <tr><td>Demo realism</td><td>Demo mode with simulated payment and synthetic history</td><td>Real identity and money</td><td>Anyone can run it from a laptop with no credentials.</td><td><a href="adr/0005-demo-mode-without-customer-accounts.md">0005</a></td></tr>
+      <tr><td>Reaching phones</td><td>Laptop on Wi-Fi, optional Cloudflare quick tunnel</td><td>Static or serverless host; always-on host</td><td>The server is stateful (state plus live streams).</td><td><a href="adr/0006-lan-and-cloudflare-tunnel-deployment.md">0006</a></td></tr>
+      <tr><td>Business alerts</td><td>Outbound webhook to Power Automate</td><td>Nothing; direct email or SMS</td><td>No credentials in the app; business user chooses the action.</td><td><a href="adr/0007-power-automate-webhook-alerts.md">0007</a></td></tr>
+      <tr><td>Rules shared by server and browser</td><td>One action library imported by both</td><td>Server-only rules; duplicated rules</td><td>No drift; testable in plain Node.</td><td><a href="adr/0008-shared-action-code-server-and-browser.md">0008</a></td></tr>
+      <tr><td>Front end, styling, charts, QR, live push</td><td>React and Vite, Tailwind, Recharts, qrcode.react, Server-Sent Events</td><td>See the architecture document</td><td>Rationale to confirm with team (each record says so). Architecture lists what the repository shows.</td><td><a href="adr/0009-react-and-vite-frontend.md">0009</a>, <a href="adr/0010-tailwind-css-styling.md">0010</a>, <a href="adr/0011-server-sent-events-for-live-updates.md">0011</a>, <a href="adr/0012-recharts-and-qrcode-react.md">0012</a>, <a href="architecture.html#tech-selection">architecture</a></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<!-- ============================ 10 ============================ -->
+<section id="s10-genai">
+  <div class="sec-head"><span class="num">10</span><h2>Gen-AI and ML as enabler, not decision-maker</h2><span class="tag">Addresses Guideline 8</span></div>
+
+  <h3>What the product uses</h3>
+  <p><b>There is no generative AI in DineFlow at run time.</b> A search of <code>src/</code>, <code>server/</code>, <code>scripts/</code> and <code>package.json</code> finds no language-model call, SDK or API key. <em class="e c">Code-verified</em> The only learned component is a small statistical model for dish preparation time.</p>
+
+  <h3>The prep-time model</h3>
+  <p>The model is ridge regression in plain JavaScript (<code>src/lib/ml.js</code>), chosen so it needs no library, trains in milliseconds and runs on both server and browser (<a href="adr/0003-ridge-regression-prep-time-model.md">ADR 0003</a>). Ridge shrinks coefficients and makes them "more robust to collinearity and ill-conditioning" <a class="c" href="research/sources.md">[S30]</a>.</p>
+  <div class="tw"><table>
+    <tbody>
+      <tr><th scope="row" class="k">Target</th><td>Measured minutes from Start to Ready for each finished dish (<code>actualPrepMin</code>).</td></tr>
+      <tr><th scope="row" class="k">Features</th><td>Intercept; extra portions; extra portions times complexity; peak hour; weekend (Friday, Saturday, Sunday); peak times complexity; one flag per station; one flag per dish with at least 3 samples. On a fresh seed this is 39 features: 6 fixed, 4 stations, 29 dishes.</td></tr>
+      <tr><th scope="row" class="k">Training</th><td>Penalty 0.6 on every coefficient except the intercept; exact solution by Gaussian elimination. No model below 40 finished dishes; retrains automatically after 25 new finished dishes, or on demand from Admin. The penalty and thresholds are not tuned (<a href="adr/0003-ridge-regression-prep-time-model.md">ADR 0003</a>: rationale to confirm).</td></tr>
+      <tr><th scope="row" class="k">Evaluation</th><td>Fit on the oldest 80% of dishes, score on the newest 20%, compare with the standard-time rule, then refit on everything. On a fresh seed in this review (2026-12-11, 795 samples, 159 test): mean absolute error 0.8 minutes against 3.3 for standard times, RMSE 1.1 against 4.5, R² 0.987 against 0.77, "75% improvement". These are the figures the Admin screen reports.</td></tr>
+      <tr><th scope="row" class="k">Use</th><td>Predictions are clamped to between 0.5 and 3 times the standard time and feed every wait estimate and the pre-order scheduler. Admin can switch the model off, after which standard times with a per-portion multiplier are used.</td></tr>
+    </tbody>
+  </table></div>
+
+  <div class="stop"><strong>Why the 0.8-minute error must not be read as a result</strong>
+    <p>The history was generated by <code>buildHistory</code> in <code>src/lib/seed.js</code>. Actual times there are the standard time multiplied by a hidden per-dish factor, a portion and complexity effect, a 1.15 peak factor, a 1.07 weekend factor and small noise. The model has features for exactly those effects, so recovering them says almost nothing about a real kitchen. The Admin screen labels the error "on orders it had not seen" but does not itself say the data is synthetic, while the Analytics page does. A 2026 preprint with a similar pattern (an R² of 0.817 against a target built from assumptions) states that its metrics do not imply validation against measured waste <a class="c w" href="research/sources.md" title="weak source">[S29]</a>, which is the right caution for us. Prep-time labels are also hard to observe in practice; Uber infers them <a class="c" href="research/sources.md">[S34]</a>. The evaluation must be redone on observed cook times (section 13).</p>
+  </div>
+  <p>Two further honest notes. First, the features are not standardised before ridge, although the scikit-learn guidance recommends it <a class="c" href="research/sources.md">[S30]</a>; with mostly 0/1 features this matters less, but the penalty is therefore scale-dependent. Second, the choice of ridge for a single restaurant's data volume is the team's judgement, not a sourced finding; platform-scale precedent uses gradient-boosted trees with richer features <a class="c" href="research/sources.md">[S34]</a>.</p>
+
+  <h3>What the queue forecast is not</h3>
+  <p>The queue wait forecast is rule-based: <code>simulateQueue</code> walks the queue and gives each party the table that frees up first. It is not learned. A replacement model can be dropped in through <code>setWaitModel</code> if it returns the same shape.</p>
+
+  <h3>Who decides what</h3>
+  <div class="tw"><table>
+    <thead><tr><th>Decision</th><th>Made by</th><th>Where the model or the system stops</th></tr></thead>
+    <tbody>
+      <tr><td>Which party gets a freed table, and when to seat them</td><td>Host</td><td>The system suggests (<code>suggestEntryForTable</code>); the host calls <code>allocateTable</code> and <code>seatEntry</code>. One exception: at registration, if a free table fairly belongs to the new party, <code>joinQueue</code> allocates it automatically; the host still confirms seating.</td></tr>
+      <tr><td>When a dish starts, is delayed or rushed</td><td>Cook</td><td>The schedule is a proposal. Any manual start or delay locks the dish (<code>override</code>).</td></tr>
+      <tr><td>Whether learned timings are used</td><td>Owner</td><td>The Admin switch <code>useAiTimings</code>; retraining on demand.</td></tr>
+      <tr><td>Refunds, out-of-stock, menu, rules and thresholds</td><td>Staff, kitchen, owner</td><td>Never inferred by the model.</td></tr>
+      <tr><td>Dish duration estimate</td><td>Model, within bounds</td><td>Clamped to 0.5 to 3 times the standard time; falls back to standard times if untrained.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>How AI coding assistants were used, and what the team owns</h3>
+  <ul>
+    <li>The README states that parts of the application were written with AI coding assistants, and that the specific tools the original author used are to be confirmed with the team. We cannot show from the repository which decisions were debated, because there are no meeting notes or decision log.</li>
+    <li>The README also records that the restructuring of the repository and the documentation (including this PRD and the architecture document) were prepared with Claude Code on instructions from the team, without changing application behaviour.</li>
+    <li>The decision records were reconstructed from the code, not from team minutes. Wherever the motive is not evident they say "rationale to confirm with team". Those gaps are the team's to fill in its own words before assessment. Every group member should be able to explain the scheduling rule, the model and its limits, the role model, and why the recommendation is a hybrid.</li>
+    <li>Gen-AI evidence in the sources is thin. A Deloitte panel summary says AI can "forecast inventory and demand" and cites a general productivity figure <a class="c" href="research/sources.md">[S19]</a>; acceptance by staff is what decides outcomes, so AI should be positioned as "intelligence amplifiers rather than automation tools" <a class="c" href="research/sources.md">[S28]</a>; 74% of US operators expect technology to augment rather than replace labour <a class="c" href="research/sources.md">[S9]</a>. Restaurant-specific, independently validated Gen-AI evidence: <em class="e n">Evidence needed</em>.</li>
+  </ul>
+</section>
+
+<!-- ============================ 11 ============================ -->
+<section id="s11-value">
+  <div class="sec-head"><span class="num">11</span><h2>Business value</h2><span class="tag">Addresses Guideline 9</span></div>
+
+  <h3 id="s11-benefits">Expected benefits, with the strength of the evidence</h3>
+  <div class="tw"><table>
+    <thead><tr><th>Benefit</th><th>Mechanism</th><th>Evidence and caveat</th></tr></thead>
+    <tbody>
+      <tr><td>Less waiting-related loss</td><td>Visible queue and honest forecast reduce reneging and shortening of meals</td><td>Eliminating waiting would raise revenue by nearly 15% in a one-restaurant simulation (India); an upper bound, not a forecast <a class="c" href="research/sources.md">[S20]</a></td></tr>
+      <tr><td>Faster throughput</td><td>Guests order earlier and the food arrives closer to seating</td><td>Tabletop devices: about 10% shorter meals, about 1% larger checks, about 11% more sales per minute (US casual-dining chain; use final figures) <a class="c" href="research/sources.md">[S24]</a> <a class="c" href="research/sources.md">[S25]</a>. Tabletop devices are not QR on the guest's own phone. QR or kiosk effect on order value: <em class="e n">Evidence needed</em></td></tr>
+      <tr><td>Less food waste</td><td>Recipes tied to stock; cooking timed to actual seating</td><td>Waste programmes return 7:1; 76% of sites recouped within a year and 89% within two; average waste fell 26% in 12 months and 58% over three years <a class="c" href="research/sources.md">[S8]</a>. Those are whole programmes at 114 sites, not DineFlow.</td></tr>
+      <tr><td>Repeat visits</td><td>Loyalty by phone number</td><td>52% of US restaurants have a programme; 70% of those say it boosted traffic in 2024 <a class="c" href="research/sources.md">[S9]</a>. A vendor study says loyalty is weaker at growing total spend <a class="c w" href="research/sources.md" title="weak source">[S35]</a>, so we assume a traffic benefit only.</td></tr>
+      <tr><td>Management information</td><td>Waits, abandonment, prep times from one data source</td><td>"7 in 10" operators say their restaurant became more efficient and productive with technology <a class="c" href="research/sources.md">[S9]</a> (US, general)</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3 id="s11-kpis">KPIs: baseline, target, source</h3>
+  <div class="note"><strong>Baselines and targets are not available yet</strong><p>No baseline exists for any outlet. Phase 0 (below) exists to create one. Every target here is <em class="e a">Assumption</em>, a hypothesis to be fixed after the baseline is measured. The "source" column says where the metric idea comes from, not where a number comes from. The demo's analytics page prints numbers for these (for example an average wait of 18.9 minutes on one fresh seed), but they are generated by <code>seed.js</code> and must never be used as baselines.</p></div>
+  <div class="tw"><table>
+    <thead><tr><th>KPI</th><th>Baseline</th><th>Target</th><th>Metric source (idea)</th><th>How measured</th></tr></thead>
+    <tbody>
+      <tr><td>Quoted versus actual wait (mean absolute error, minutes)</td><td><em class="e a">Assumption</em> measure in Phase 0</td><td><em class="e a">Assumption</em> mean absolute error under 5 minutes</td><td><a class="c" href="research/sources.md">[S20]</a></td><td>App: <code>kpis.predictionError</code> in <code>computeAnalytics</code> (<code>src/lib/analytics.js</code>), the mean of |actual wait minus <code>predictedWaitMin</code>| over seated queue entries, where <code>predictedWaitMin</code> is the wait promised at joining. Baseline: quoted versus actual wait from the observation sheets (research plan section 4.2).</td></tr>
+      <tr><td>Queue abandonment (including no-shows)</td><td><em class="e a">Assumption</em> measure</td><td><em class="e a">Assumption</em> lower than baseline by a margin set after Phase 0</td><td><a class="c" href="research/sources.md">[S20]</a></td><td>App: <code>kpis.abandonRate</code>, entries with status <code>abandoned</code> or <code>no_show</code> over entries that are no longer waiting or called. Baseline: balked and reneged parties counted by observers (plan section 4.2).</td></tr>
+      <tr><td>No-show rate of called parties</td><td><em class="e a">Assumption</em> measure</td><td><em class="e a">Assumption</em> below baseline</td><td><a class="c" href="research/sources.md">[S23]</a> <a class="c" href="research/sources.md">[S32]</a> (reservation analogues, 3-20%)</td><td>App: not a separate field today; <code>analytics.js</code> counts no-shows inside <code>abandonRate</code>. A separate rate is queue entries with status <code>no_show</code> over entries that were called, a small addition not yet built. Baseline: host interview and observation (R8).</td></tr>
+      <tr><td>Minutes from seating to first dish</td><td><em class="e a">Assumption</em> measure</td><td><em class="e a">Assumption</em> shorter for pre-order parties than for table orders</td><td>(own metric)</td><td>App: <code>kpis.seatToFirstServed</code> and the pre-order versus table-order split in <code>comparison</code>. Baseline: table sheet, seated time to food delivered (plan section 4.3).</td></tr>
+      <tr><td>Meal duration and sales per available seat-hour</td><td><em class="e a">Assumption</em> measure</td><td><em class="e a">Assumption</em> non-negative change at peak</td><td><a class="c" href="research/sources.md">[S24]</a> <a class="c" href="research/sources.md">[S26]</a></td><td>App: <code>kpis.dwell</code> (mean minutes of ended seating sessions) and <code>kpis.turnover</code>. Sales per available seat-hour (RevPASH) is not computed by <code>analytics.js</code>; baseline and target use the observation protocol, with the <a class="c" href="research/sources.md">[S26]</a> definition (seat occupancy times average check).</td></tr>
+      <tr><td>Prep-time MAE per dish on observed cook times</td><td>Standard-time rule error, measured on real Start/Ready taps</td><td><em class="e a">Assumption</em> beats the standard-time rule on held-out real orders</td><td><a class="c" href="research/sources.md">[S34]</a></td><td>App: <code>state.ml.metrics</code> (<code>maeMl</code> against <code>maeRule</code>) and <code>prepByDish</code>, but on the demo these use generated history and must not be quoted. Real evaluation: kitchen sheet rows (ticket received to dish ready) held out of fitting (plan section 4.5).</td></tr>
+      <tr><td>Food waste and food-cost percentage</td><td><em class="e a">Assumption</em> measure</td><td><em class="e a">Assumption</em> below baseline</td><td><a class="c" href="research/sources.md">[S8]</a></td><td>App: not measured (the stock log records consumption at payment, not waste). Baseline: the restaurant's own records and the owner and kitchen interviews (R7).</td></tr>
+      <tr><td>Pre-order and QR order share</td><td>0% by definition</td><td><em class="e a">Assumption</em> adoption target after pilot</td><td><a class="c" href="research/sources.md">[S10]</a> (US intent, not behaviour)</td><td>App: <code>kpis.adoption</code> (share of seated queued parties with a paid pre-order) and <code>counts</code> of pre-orders and table orders.</td></tr>
+      <tr><td>Loyalty repeat rate</td><td><em class="e a">Assumption</em> measure</td><td><em class="e a">Assumption</em> above baseline</td><td><a class="c" href="research/sources.md">[S9]</a></td><td>App: not in <code>analytics.js</code>; <code>customers[].visits</code> holds the data and a repeat-share calculation would be new. Baseline: owner interview (R13).</td></tr>
+      <tr><td>Staff adoption and satisfaction (Start/Ready tap compliance, host survey)</td><td><em class="e a">Assumption</em> measure</td><td><em class="e a">Assumption</em> high tap compliance, no rise in complaints</td><td><a class="c" href="research/sources.md">[S28]</a></td><td>App: tap compliance is derivable from task <code>startedAt</code> and <code>readyAt</code> but is not computed today. Satisfaction: short staff interviews (R10), reported without names.</td></tr>
+    </tbody>
+  </table></div>
+
+<h3 id="s11-costs">Costs</h3>
+  <div class="tw"><table>
+    <thead><tr><th>Cost line</th><th>What we know</th><th>Status</th></tr></thead>
+    <tbody>
+      <tr><td>Software licences if buying (option E, C)</td><td>Petpooja INR 12,000-30,000 (ex-tax, period unstated) <a class="c" href="research/sources.md">[S37]</a>; Square US$49-149 per month <a class="c" href="research/sources.md">[S39]</a>; Waitwhile US$31-55 per month <a class="c" href="research/sources.md">[S40]</a>; TouchBistro from US$69 per month <a class="c" href="research/sources.md">[S41]</a></td><td><em class="e s">Sourced</em> list prices, not quotes</td></tr>
+      <tr><td>Low-code licences (option D)</td><td>Power Apps US$20 per user per month <a class="c" href="research/sources.md">[S43]</a>; Zoho INR 720-2,220 <a class="c" href="research/sources.md">[S45]</a>; AppSheet US$5-20 <a class="c" href="research/sources.md">[S46]</a></td><td><em class="e s">Sourced</em></td></tr>
+      <tr><td>Payment fees</td><td>Razorpay 2% plus 18% GST on the fee, about 2.36% <a class="c" href="research/sources.md">[S47]</a>; Square 2.4-2.6% plus 15 cents <a class="c" href="research/sources.md">[S39]</a></td><td><em class="e s">Sourced</em>; confirm on the vendor page</td></tr>
+      <tr><td>Hardware (kiosk device, kitchen display, printer, reliable Wi-Fi)</td><td>Samsung Galaxy Tab A11+ "starting at INR 31,999" with a limited-period instant bank discount <a class="c" href="research/sources.md">[S51]</a>; Epson TM-T82X-461 thermal printer INR 20,059 including tax (INR 16,999 plus 18% GST), a retailer listing, not the manufacturer <a class="c" href="research/sources.md">[S52]</a>. TouchBistro says hardware is required and not included <a class="c" href="research/sources.md">[S41]</a>; Square's page lists no hardware purchase prices <a class="c" href="research/sources.md">[S39]</a>. Kiosk-class hardware (enclosure, touch screen): <em class="e n">Evidence needed</em>.</td><td><em class="e s">Sourced</em> for the tablet and printer; <em class="e n">Evidence needed</em> for the rest</td></tr>
+      <tr><td>Development and maintenance of a custom core</td><td>Team hours; no benchmark found</td><td><em class="e a">Assumption</em>, <em class="e n">Evidence needed</em></td></tr>
+      <tr><td>Hosting for an always-on server</td><td>Required for production (the laptop is a single point of failure). List prices: DigitalOcean Droplets US$4 per month (1 vCPU, 512 MiB), US$6 (1 GiB), US$12 (2 GiB), US$18 (2 vCPU, 2 GiB), with a Bangalore datacenter but no region-specific price <a class="c" href="research/sources.md">[S48]</a>; Amazon Lightsail Linux US$5 per month, Mumbai plans include half the data transfer <a class="c" href="research/sources.md">[S50]</a>. A managed PostgreSQL database is a production option, not a current need: from US$15 per month single node <a class="c" href="research/sources.md">[S49]</a> (Lightsail also US$15 <a class="c" href="research/sources.md">[S50]</a>). GST and region uplift not shown.</td><td><em class="e s">Sourced</em> list prices; sizing is an <em class="e a">Assumption</em></td></tr>
+      <tr><td>Security hardening, DPDP and payment compliance work, legal advice</td><td>Penalty exposure is large relative to an outlet's margin <a class="c" href="research/sources.md">[S1]</a>; no cost figure</td><td><em class="e n">Evidence needed</em></td></tr>
+      <tr><td>Training and change management</td><td>No quantified figure found <a class="c" href="research/sources.md">[S28]</a> <a class="c" href="research/sources.md">[S18]</a></td><td><em class="e n">Evidence needed</em></td></tr>
+    </tbody>
+  </table></div>
+  <h3 id="s11-breakeven">Illustrative break-even and payback</h3>
+  <div class="stop"><strong>Illustrative arithmetic, not a forecast</strong><p>No outlet has been measured, so no benefit is known. This worksheet shows how the three main routes compare <em>structurally</em>, and what each would have to earn to pay for itself. Sourced inputs are list prices on vendor pages, not quotes. Every other input is an <em class="e a">Assumption</em>, chosen only to make the arithmetic concrete, and each is a named parameter so the team can replace it after Phase 0. The three routes are not like-for-like in capability: option E was not seen to offer queue-timed cooking, and option D fits anonymous diners poorly (team inference; see <a href="#s5-alternatives">section 5</a>). Fit is a gate that cost does not remove.</p></div>
+
+  <p><b>Formulas</b> (one outlet, horizon <i>H</i> months):</p>
+<pre><code>net contribution per extra cover  n = A x (M - f)
+monthly running cost              R = licences + hosting + upkeep
+upfront cost                      U = build effort x rate + hardware
+break-even extra covers a month   C* = ( R + U / H ) / n
+payback (months) at C extra covers a month  = U / ( C x n - R )   (only if C x n &gt; R)</code></pre>
+  <p>Here <i>A</i> is the average check per cover, <i>M</i> the contribution margin on an extra cover, and <i>f</i> the payment fee on the extra volume. Waste avoided is set to zero (conservative; its size is unknown). An "extra cover" is a diner served who would otherwise have walked away or been lost to a shorter or faster-turned table; whether that number is large or small at the target restaurant is exactly what Phase 0 measures.</p>
+
+  <div class="tw"><table>
+    <caption>Inputs</caption>
+    <thead><tr><th>Input</th><th>Value</th><th>Status and source</th></tr></thead>
+    <tbody>
+      <tr><td>Horizon <i>H</i></td><td>12 months</td><td><em class="e a">Assumption</em></td></tr>
+      <tr><td>Average check <i>A</i></td><td>INR 500 per cover</td><td><em class="e a">Assumption</em> (the demo's menu prices are generated and are not evidence)</td></tr>
+      <tr><td>Contribution margin <i>M</i></td><td>30% of the check</td><td><em class="e a">Assumption</em></td></tr>
+      <tr><td>Payment fee <i>f</i></td><td>2.36% of the check, all extra covers paid through the gateway</td><td>Razorpay 2% plus 18% GST on the fee, <a class="c" href="research/sources.md">[S47]</a>; the share paid digitally is an <em class="e a">Assumption</em></td></tr>
+      <tr><td>Net contribution per extra cover <i>n</i></td><td>500 x (0.30 - 0.0236) = INR 138.2</td><td>Computed</td></tr>
+      <tr><td>Exchange rate</td><td>INR 90 per US$1</td><td><em class="e a">Assumption</em> (replace with the current rate; US$ prices below are converted with it)</td></tr>
+      <tr><td>Hardware, all routes</td><td>2 tablets at INR 31,999 plus 1 printer at INR 20,059 = INR 84,057</td><td>Prices <a class="c" href="research/sources.md">[S51]</a> <a class="c" href="research/sources.md">[S52]</a>; the quantities are an <em class="e a">Assumption</em>; the tablet price includes a limited-period discount</td></tr>
+      <tr><td>Labour rate for team effort</td><td>INR 1,000 per hour as an opportunity cost</td><td><em class="e a">Assumption</em>; shown also with labour valued at zero, as the team's hours may be treated as sunk</td></tr>
+    </tbody>
+  </table></div>
+
+  <div class="tw"><table>
+    <caption>Three scenarios, all figures in INR (computed from the inputs above)</caption>
+    <thead><tr><th>Line</th><th>E. Buy a SaaS suite</th><th>D. Low-code</th><th>G/F. Custom build and run</th></tr></thead>
+    <tbody>
+      <tr><td>Basis of running cost</td><td>Square Premium US$149 plus KDS app US$20 plus Kiosk US$99, per month <a class="c" href="research/sources.md">[S39]</a>. These are per-device software subscriptions, not hardware prices. Petpooja Growth INR 20,000 has an unstated billing period <a class="c" href="research/sources.md">[S37]</a>, so it is not used; if it were monthly it would be close to this row.</td><td>Power Apps Premium US$20 per user per month <a class="c" href="research/sources.md">[S43]</a> for <em class="e a">Assumption</em> 5 staff users. Not included: Power Automate US$15 per user, Dataverse US$40 per GB, per-app licences <a class="c" href="research/sources.md">[S44]</a> and any licence for anonymous diners.</td><td>Hosting US$6 per month droplet <a class="c" href="research/sources.md">[S48]</a> plus managed PostgreSQL from US$15 <a class="c" href="research/sources.md">[S49]</a>; sizing is an <em class="e a">Assumption</em>. Plus upkeep <em class="e a">Assumption</em> 10 hours a month.</td></tr>
+      <tr><td>Running cost <i>R</i> a month</td><td>US$268 x 90 = <b>24,120</b></td><td>US$100 x 90 = 9,000, plus 5 upkeep hours x 1,000 = <b>14,000</b></td><td>US$21 x 90 = 1,890, plus 10 x 1,000 = <b>11,890</b></td></tr>
+      <tr><td>Upfront <i>U</i></td><td>Hardware <b>84,057</b> (no build effort)</td><td>150 build hours <em class="e a">Assumption</em> x 1,000 + 84,057 = <b>234,057</b></td><td>400 build hours x 1,000 + 84,057 = <b>484,057</b>. The 400 hours equal the Phase 1 plus Phase 2 effort in the plan below <em class="e a">Assumption</em></td></tr>
+      <tr><td><b>Break-even <i>C*</i>, extra covers a month</b></td><td><b>225</b></td><td><b>242</b></td><td><b>378</b></td></tr>
+      <tr><td>Payback at 300 extra covers a month</td><td>4.8 months</td><td>8.5 months</td><td>16.4 months</td></tr>
+      <tr><td>Same, labour valued at zero (no build or upkeep cost)</td><td>C* 225; payback 4.8 months (unchanged)</td><td>R 9,000, U 84,057: C* <b>116</b>; payback 2.6 months</td><td>R 1,890, U 84,057: C* <b>64</b>; payback 2.1 months</td></tr>
+    </tbody>
+  </table></div>
+  <p>How to read it. The figure of 300 extra covers a month is chosen only to show the payback formula and is not an estimate; no evidence supports any value. What the table does show is the shape of the decision: a SaaS suite has the lowest upfront cost, and its recurring fee carries most of its break-even; a custom build is the cheapest to run but needs the most effort up front, so its result depends almost entirely on whether team hours are costed. At a valued labour rate the custom route needs about 1.7 times the extra covers of the SaaS route to break even; with labour treated as sunk it needs under a third of it. The only research-based ceiling in the sources is the upper bound that eliminating waiting could raise revenue by nearly 15% in one Indian restaurant simulation <a class="c" href="research/sources.md">[S20]</a>. To use that, the baseline cover count must be measured, so the table cannot yet be turned into a forecast. <em class="e n">Evidence needed</em>: baseline covers, walk-away share, real average check and margin, written quotes, custom-development effort benchmarks (none found).</p>
+  <p>The recommendation in <a href="#s5-alternatives">section 5</a> (hybrid: redesign first, buy billing and payments, build only the queue-to-kitchen layer) is consistent with this table in one respect only: it avoids committing the custom-build upfront cost until Phase 0 and Phase 1 show how many extra covers the process change actually produces.</p>
+
+  <h3 id="s11-plan">Implementation plan: a phased pilot</h3>
+  <figure>
+    <svg viewBox="0 0 960 190" role="img" aria-labelledby="f5t f5d">
+      <title id="f5t">Four-phase implementation plan</title>
+      <desc id="f5d">Phase 0 baseline and process redesign, Phase 1 queue visibility pilot, Phase 2 pre-order and scheduling with real payments, Phase 3 hardening and scale. Each has an exit gate.</desc>
+      <path class="nd" d="M10 20H225L245 70L225 120H10L30 70Z"/><path class="nd a" d="M245 20H460L480 70L460 120H245L265 70Z"/><path class="nd a" d="M480 20H695L715 70L695 120H480L500 70Z"/><path class="nd h" d="M715 20H935L950 70L935 120H715L735 70Z"/>
+      <g class="t">
+        <text x="127" y="55" text-anchor="middle" class="t b">Phase 0: baseline</text><text x="127" y="72" text-anchor="middle">Paper token, host board,</text><text x="127" y="87" text-anchor="middle">measure the AS-IS</text>
+        <text x="362" y="55" text-anchor="middle" class="t b">Phase 1: visible queue</text><text x="362" y="72" text-anchor="middle">Kiosk, QR, forecast, no-show</text><text x="362" y="87" text-anchor="middle">rule; off-peak, one outlet</text>
+        <text x="597" y="55" text-anchor="middle" class="t b">Phase 2: pre-order</text><text x="597" y="72" text-anchor="middle">Scheduling and a licensed</text><text x="597" y="87" text-anchor="middle">payment aggregator</text>
+        <text x="835" y="55" text-anchor="middle" class="t b">Phase 3: harden, scale</text><text x="835" y="72" text-anchor="middle">Database, accounts, audit,</text><text x="835" y="87" text-anchor="middle">POS integration</text>
+      </g>
+      <g class="t s"><text x="10" y="150">Gate: baseline KPIs recorded</text><text x="245" y="150">Gate: forecast error and abandonment</text><text x="245" y="165">improve; staff accept the tool</text><text x="480" y="150">Gate: pre-order take-up, no rise in</text><text x="480" y="165">late dishes; DPDP and payment checks done</text><text x="715" y="150">Gate: pilot economics hold on real data</text></g>
+    </svg>
+    <figcaption>Durations and hours in the table below are indicative and <em class="e a">Assumption</em>: no effort benchmark was found <em class="e n">Evidence needed</em>. The sequencing and the go/no-go gates, not the calendar, are the plan.</figcaption>
+  </figure>
+  <div class="tw"><table>
+    <thead><tr><th>Phase</th><th>Scope</th><th>Must be true before starting</th><th>Indicative duration, team effort <em class="e a">Assumption</em></th><th>Owner</th><th>Go/no-go rule, tied to a KPI</th></tr></thead>
+    <tbody>
+      <tr><td>0 Baseline</td><td>Option B on paper. Time-and-motion and queue measurements; owner and staff interviews (<a href="research/primary-research-plan.md">research plan</a>).</td><td>Owner agrees to a pilot.</td><td>About 4 weeks; about 80 team hours</td><td>TBD by team</td><td><b>Go</b> if the baseline is recorded for the four proposed session blocks (two weekday, two weekend) and the quoted-versus-actual wait error and abandonment show a gap the owner says is worth fixing (the owner's number from interview question 2). <b>No-go</b> or stop at option B if the gap is small. Thresholds: TBD by team, fixed before data is collected.</td></tr>
+      <tr><td>1 Visible queue</td><td>Kiosk, QR link, forecast and no-show rule on a real server, off-peak hours.</td><td>Admin secret rotated and default PINs changed; secrets hashed or the exposure accepted in writing; consent notice shown at registration; always-on host or named tunnel; staff briefed.</td><td>About 6 weeks; about 160 team hours</td><td>TBD by team</td><td><b>Go to Phase 2</b> if the mean absolute wait error (<code>kpis.predictionError</code>) is at or under the 5-minute target and <code>abandonRate</code> is lower than the Phase 0 baseline by the margin set after Phase 0, with no rise in staff complaints. <b>No-go</b> if either KPI is not better than baseline after the agreed number of sessions.</td></tr>
+      <tr><td>2 Pre-order</td><td>Scheduling with a licensed aggregator; real cook-time capture; model re-evaluated on real data.</td><td>Aggregator integration with signed callbacks; table-QR ordering protected; legal view on Data Fiduciary status.</td><td>About 8 weeks; about 240 team hours</td><td>TBD by team</td><td><b>Go to Phase 3</b> if pre-order share (<code>kpis.adoption</code>) reaches the target set after Phase 1, the share of dishes flagged late (<code>delayMin</code> above zero) does not rise against Phase 1, and the prep-time model beats the standard-time rule on held-out real cook times (<code>maeMl</code> below <code>maeRule</code>); otherwise switch the model off (<code>useAiTimings</code>) and continue without it.</td></tr>
+      <tr><td>3 Harden and scale</td><td>Move to the relational design; per-user accounts and audit log; POS integration; code-split bundle; automated browser tests.</td><td>Pilot economics supported by measured data.</td><td>About 12 weeks; about 400 team hours</td><td>TBD by team</td><td><b>Go</b> if measured extra covers a month exceed the break-even <i>C*</i> of the chosen route in the <a href="#s11-breakeven">break-even table</a>, recomputed with measured average check and margin. <b>No-go</b> otherwise.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3 id="s11-risks">Risks and mitigations</h3>
+  <p>Likelihood and impact are the team's judgement (<em class="e a">Assumption</em>). Code-related items were verified in the repository on 2026-12-11.</p>
+  <div class="tw"><table>
+    <thead><tr><th class="k">ID</th><th>Risk</th><th>L / I</th><th>Mitigation</th><th>Evidence</th></tr></thead>
+    <tbody>
+      <tr><td class="k">K1</td><td><b>DPDP non-compliance.</b> Phone numbers and purchase history are personal data. The PoC has no consent notice, purpose statement, retention rule or erasure. Penalties up to INR 250 crore for security safeguards.</td><td>High / High</td><td>Consent notice at registration; purpose and withdrawal; retention and erasure; breach procedure; legal advice on Data Fiduciary status; minimise data (already redacted per role).</td><td><a class="c" href="research/sources.md">[S1]</a>; <em class="e c">Code-verified</em> none in <code>src/</code>. Breach window: only a secondary 72-hour mention, unverified.</td></tr>
+      <tr><td class="k">K2</td><td><b>Payments (RBI, PCI).</b> Storing card data or running an unlicensed aggregator is unlawful.</td><td>Medium / High</td><td>Licensed aggregator with hosted checkout; never store card credentials; re-check RBI text.</td><td><a class="c" href="research/sources.md">[S3]</a>. PCI SAQ eligibility: <em class="e n">Evidence needed</em></td></tr>
+      <tr><td class="k">K3</td><td><b>Staff adoption.</b> Cooks must press Start and Ready; hosts may feel monitored or replaced.</td><td>High / High</td><td>Position as augmentation; involve staff in pilot design; keep overrides; measure tap compliance.</td><td><a class="c" href="research/sources.md">[S28]</a> (its "60-70% of implementations fail" claim is unsourced in the abstract) <a class="c" href="research/sources.md">[S9]</a> <a class="c" href="research/sources.md">[S18]</a></td></tr>
+      <tr><td class="k">K4</td><td><b>Diner adoption.</b> Some guests will not scan a QR code or share a number.</td><td>Medium / Medium</td><td>Host-assisted registration (staff "Add customer" and "New QR"); paper fallback.</td><td><a class="c" href="research/sources.md">[S10]</a> (Boomers least likely); <a class="c" href="research/sources.md">[S18]</a></td></tr>
+      <tr><td class="k">K5</td><td><b>Model risk.</b> Accuracy shown is on synthetic data; labels from a kitchen are noisy; a wrong forecast leaves food waiting or guests waiting.</td><td>High / Medium</td><td>Re-evaluate on observed cook times; keep the standard-time fallback and the Admin off-switch; bounded early start; overrides.</td><td><a class="c" href="research/sources.md">[S34]</a> <a class="c w" href="research/sources.md" title="weak source">[S29]</a>; <em class="e c">Code-verified</em> in <code>ml.js</code>, <code>engines.js</code></td></tr>
+      <tr><td class="k">K6</td><td><b>Committed admin secret.</b> <code>data/admin-secret.txt</code> was committed in the first commit (<code>35d3c89</code>) and remains in git history. It authorises reset and the public-URL endpoint.</td><td>High / High</td><td>Rotate it (delete the file; the server regenerates one); keep <code>data/</code> ignored; consider rewriting history if the repository is shared beyond the team.</td><td><em class="e c">Code-verified</em> (read-only git history; <code>server/server.mjs</code> creates and reads the file). CLAUDE.md records the same instruction.</td></tr>
+      <tr><td class="k">K7</td><td><b>Plaintext secrets.</b> Personal-link secrets are stored in clear in <code>data/demo-db.json</code>; anyone with the file or the staff view can act as a guest. The SQL design stores a hash.</td><td>Medium / Medium</td><td>Store only a hash (as <code>session_token_hash</code> in <code>db/DATABASE_SCHEMA.sql</code>); keep short expiry and reissue.</td><td><a href="adr/0004-qr-session-and-httponly-cookie-roles.md">ADR 0004</a>; <em class="e c">Code-verified</em></td></tr>
+      <tr><td class="k">K8</td><td><b>LAN-demo hardening.</b> Plain http on the LAN, shared role PINs with public defaults (1111, 2222, 9999), no per-user accounts or audit log, no security headers.</td><td>High / Medium</td><td>Change PINs; per-user accounts; TLS; headers. Do not host publicly as is.</td><td><code>.env.example</code>; <a href="adr/0004-qr-session-and-httponly-cookie-roles.md">ADR 0004</a>; <em class="e c">Code-verified</em></td></tr>
+      <tr><td class="k">K9</td><td><b>Tunnel exposure.</b> A quick tunnel exposes the whole app including <code>/staff</code>, <code>/kitchen</code> and <code>/admin</code> to the internet, protected only by PINs.</td><td>Medium / High</td><td>Change PINs first; use the tunnel for demos only; add network access control in production.</td><td><a href="adr/0006-lan-and-cloudflare-tunnel-deployment.md">ADR 0006</a></td></tr>
+      <tr><td class="k">K10</td><td><b>Single point of failure.</b> One process on one laptop holds the whole state; a sleep or crash stops the restaurant; up to about 400 ms of changes can be lost on a hard crash.</td><td>Medium / High</td><td>Always-on host, database, backups, kiosk reconnect bar (exists).</td><td><a href="adr/0001-json-file-store-instead-of-database.md">ADR 0001</a>; <code>persistSoon</code></td></tr>
+      <tr><td class="k">K11</td><td><b>Unprotected table orders.</b> Anyone who can reach the server and knows a seated table's id can place and pay a simulated order; no secret protects table orders.</td><td>Medium / Medium</td><td>Bind table orders to the seating-session secret or a per-table rotating code before real payments exist.</td><td><em class="e c">Code-verified</em> in <code>authorize()</code>: only pre-orders require the owner's secret. Not covered in <a href="adr/0004-qr-session-and-httponly-cookie-roles.md">ADR 0004</a>.</td></tr>
+      <tr><td class="k">K12</td><td><b>Scope creep and overlap.</b> The PoC includes inventory, loyalty and a floor-plan editor that overlap POS products.</td><td>Medium / Medium</td><td>Run the feature-gap check (section 5); keep only the queue-to-kitchen core in production.</td><td>Section 5</td></tr>
+      <tr><td class="k">K13</td><td><b>Best-effort alerts.</b> Webhooks have no retry; de-duplication state is in memory.</td><td>Low / Low</td><td>Acceptable for alerts; add retry if they become critical.</td><td><a href="adr/0007-power-automate-webhook-alerts.md">ADR 0007</a></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<!-- ============================ 12 ============================ -->
+<section id="s12-poc">
+  <div class="sec-head"><span class="num">12</span><h2>Proof of concept</h2><span class="tag">Addresses Guideline 10</span></div>
+  <p>The proof of concept exists to test the design, not to demonstrate value. It is one Node server with no npm dependencies, a React front end, and one shared state that every screen views live. It runs on a laptop and local Wi-Fi after the first <code>npm install</code>, with no internet needed for function; the pages request web fonts from Google Fonts and fall back to system fonts offline (<a href="adr/0010-tailwind-css-styling.md">ADR 0010</a>). How to start it is in the <a href="../README.md#quick-start">README</a>; the scripted demonstrations are in <a href="demo-scenarios.md">demo scenarios</a>.</p>
+
+  <h3>What was built</h3>
+  <div class="tw"><table>
+    <thead><tr><th>Screen</th><th>Route</th><th>Purpose</th></tr></thead>
+    <tbody>
+      <tr><td>Kiosk</td><td><code>/kiosk</code> (<code>kiosk.html</code>)</td><td>Full-screen registration, token and personal QR, idle screen, PIN-protected exit</td></tr>
+      <tr><td>Customer phone</td><td><code>/queue/session/:secret</code>, <code>/menu</code>, <code>/order/:orderId</code>, <code>/table/:tableId</code></td><td>Live queue page, menu, cart, pre-order, simulated payment, order tracking, table ordering, loyalty balance</td></tr>
+      <tr><td>Staff</td><td><code>/staff</code></td><td>Queue and tables, allocation with fairness suggestions, seating, no-show and grace controls, new QR</td></tr>
+      <tr><td>Kitchen</td><td><code>/kitchen</code></td><td>By station or by order; Start, Ready, Served, +5 min, Rush, out of stock</td></tr>
+      <tr><td>Admin</td><td><code>/admin</code> and sub-pages</td><td>Menu and recipes, inventory, floor plan, prep-time model, loyalty, tables and QR, settings, analytics</td></tr>
+      <tr><td>Explainer</td><td><code>/how-it-works</code></td><td>Four process-flow diagrams for owners</td></tr>
+    </tbody>
+  </table></div>
+
+  <figure class="shots-wrap">
+    <div class="shots">
+      <figure><img src="screenshots/kiosk-token-qr.png" alt="Kiosk screen showing a queue token and a personal QR code" loading="lazy"><figcaption>Kiosk: token and personal QR</figcaption></figure>
+      <figure><img src="screenshots/kiosk-idle.png" alt="Kiosk idle attract screen" loading="lazy"><figcaption>Kiosk: idle screen</figcaption></figure>
+      <figure><img src="screenshots/customer-queue.png" alt="Customer phone queue page with position and wait estimate" loading="lazy"><figcaption>Customer phone: live queue</figcaption></figure>
+      <figure><img src="screenshots/staff-dashboard.png" alt="Staff dashboard with queue and tables" loading="lazy"><figcaption>Staff dashboard</figcaption></figure>
+      <figure><img src="screenshots/kitchen-display.png" alt="Kitchen display with dishes by station" loading="lazy"><figcaption>Kitchen display</figcaption></figure>
+    </div>
+    <figcaption>Screenshots from <code>docs/screenshots/</code>, taken from the running PoC on its demo data.</figcaption>
+  </figure>
+
+  <h3>Requirement-to-PoC traceability</h3>
+  <div class="tw"><table>
+    <thead><tr><th>Business need (section 4)</th><th>Requirement</th><th>PoC feature</th><th>Check</th></tr></thead>
+    <tbody>
+      <tr><td>O1 Visible queue</td><td>R1, R2, R3, R4, R12</td><td>Kiosk, personal link, live queue page, in-app notices</td><td>engines and server checks listed in section 8. Tested</td></tr>
+      <tr><td>O2 Honest forecast</td><td>R2</td><td><code>simulateQueue</code>, <code>ruleBasedWaitModel</code>, confidence</td><td>Logic tested; accuracy against real waits not measured</td></tr>
+      <tr><td>O3 No-show release</td><td>R11</td><td>Grace period, <code>autoNoShow</code>, <code>extendGrace</code></td><td>Tested</td></tr>
+      <tr><td>O4 Cook to the seat</td><td>R5, R6, R7, R15</td><td><code>schedulePreorderTasks</code>, <code>computeKitchenPlan</code>, overrides</td><td>Tested against the rule-based forecast</td></tr>
+      <tr><td>O5 Learned durations</td><td>R13, R17</td><td>Start and Ready taps, <code>trainPrepModel</code>, Admin view</td><td>Tested on synthetic data only</td></tr>
+      <tr><td>O6 Fair seating</td><td>R10</td><td><code>suggestEntryForTable</code>, skip count</td><td>Tested</td></tr>
+      <tr><td>O7 Owner data</td><td>R18, R19</td><td>10 KPIs, charts, alerts</td><td>Alerts tested against a mock; KPIs untested</td></tr>
+      <tr><td>O8 Stock-aware menu</td><td>R14, R16</td><td>Recipes, stock deduction, sell-out</td><td>Tested</td></tr>
+      <tr><td>O9 Loyalty</td><td>R9</td><td>Points, tiers, rewards by phone number</td><td>Tested</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>Test evidence</h3>
+  <div class="tw"><table>
+    <thead><tr><th>Check</th><th>Result</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr><td><code>node scripts/test-engines.mjs</code></td><td>116 passed, 0 failed</td><td>Pure logic: seed data, forecast, scheduling, seating, kitchen flow, inventory, prep-time model, loyalty, floor plan. Run during this review on 2026-12-11. <em class="e c">Code-verified</em></td></tr>
+      <tr><td><code>node scripts/test-server.mjs</code></td><td>94 passed, 0 failed</td><td>Spawns its own server on port 5199: roles, redaction, personal sessions, orders and payments, live updates, webhook mock, persistence, throttling. Run on the same day. <em class="e c">Code-verified</em></td></tr>
+      <tr><td><code>node scripts/e2e.cjs</code></td><td>Not runnable</td><td>Needs Playwright (<code>require('playwright')</code>), which is not a declared dependency. No browser-level evidence is claimed.</td></tr>
+      <tr><td>Windows <code>.bat</code> launchers</td><td>Not run</td><td>The macOS and Linux launchers were run from a different working directory after the restructuring; Windows is untested.</td></tr>
+      <tr><td>Power Automate, Supabase, Cloudflare tunnel</td><td>Not tested live</td><td>Webhook tested against a local mock; the tunnel plumbing against a stand-in; Supabase is inert unless configured.</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>What the PoC does and does not show</h3>
+  <div class="tw"><table>
+    <thead><tr><th>It shows</th><th>It does not show</th></tr></thead>
+    <tbody><tr>
+      <td><ul>
+        <li>The queue-to-kitchen idea is implementable end to end with one shared state.</li>
+        <li>Scheduling dishes backwards from an expected seating time works against the forecast model and its tests.</li>
+        <li>Role-based views can keep personal data away from screens that do not need it.</li>
+        <li>The human stays in the loop on seating and kitchen overrides.</li>
+      </ul></td>
+      <td><ul>
+        <li>That any KPI improves. The history is synthetic (<code>seed.js</code>).</li>
+        <li>That the forecast is accurate in a real queue, or that the model beats standard times on real cook times.</li>
+        <li>That staff and guests will adopt it.</li>
+        <li>That it is secure enough for the internet, or compliant with DPDP.</li>
+        <li>Anything about real payments: they are simulated.</li>
+      </ul></td>
+    </tr></tbody>
+  </table></div>
+
+  <h3>Known limitations</h3>
+  <ul>
+    <li>One server process and a whole-file JSON store; full detail and measurements in <a href="architecture.html#s9-nfr">architecture</a>.</li>
+    <li>Loyalty has no phone verification; inventory is simple (stock is taken at payment; no yield or supplier ordering).</li>
+    <li>No reservations, SMS, POS integration, per-user accounts or audit log.</li>
+    <li>The SQL files were reviewed, not executed; the header says 13 tables and the file contains 22. Details in <a href="architecture.html#s3-data-model">architecture, data model</a>.</li>
+    <li>Rationale for several choices is unrecorded ("rationale to confirm with team" in the decision records).</li>
+  </ul>
+</section>
+
+<!-- ============================ 13 ============================ -->
+<section id="s13-next">
+  <div class="sec-head"><span class="num">13</span><h2>What we would collect next</h2><span class="tag">Closes the gaps behind Guidelines 2, 3, 9 and 10</span></div>
+  <p>The research gaps in <a href="research/findings.md">findings.md</a> define the work. The first four are primary research the team has not done.</p>
+  <div class="tw"><table>
+    <thead><tr><th class="k">#</th><th>What to collect</th><th>How</th><th>Decision it unlocks</th></tr></thead>
+    <tbody>
+      <tr><td class="k">1</td><td>Stakeholder pain points, needs, expectations, priorities from diners, hosts, cooks, owner</td><td>Semi-structured interviews and short guest intercepts at one or two outlets; replace the inferred "needs" in section 2. Proposed sample, guides and consent handling are in the <a href="research/primary-research-plan.md">primary research plan</a>, summarised below. Owner and date: TBD by team.</td><td>Whether the problem is real and which pain ranks first</td></tr>
+      <tr><td class="k">2</td><td>AS-IS time and flow at a named restaurant</td><td>Time-and-motion study and queue observation: quoted versus actual wait, walk-aways, no-shows, table turn, idle gap, seat-to-first-dish (protocol in plan section 4). Owner and date: TBD by team.</td><td>Validate the section 3 swimlane; set KPI baselines</td></tr>
+      <tr><td class="k">3</td><td>Pilot data</td><td>Phase 0 on paper, then Phase 1 in one outlet; compare with baseline</td><td>Go or no-go on the build</td></tr>
+      <tr><td class="k">4</td><td>Real cook times</td><td>Instrument Start and Ready taps in a pilot kitchen; hold out recent orders; re-evaluate the model against the standard-time rule</td><td>Whether the prep-time model earns its place</td></tr>
+      <tr><td class="k">5</td><td>Indian dine-in queue, abandonment, table-turn and no-show benchmarks</td><td>Industry bodies, operators, academic work beyond S20</td><td>Realistic targets (findings gap 2)</td></tr>
+      <tr><td class="k">6</td><td>Independent KDS ticket-time evidence; QR and kiosk effect on order value and labour in India</td><td>Literature search; pilot measurement</td><td>Benefit sizing (gaps 3 and 4)</td></tr>
+      <tr><td class="k">7</td><td>Complete pricing: Toast, Yelp, DotPe, Eatsure; quotes for Restroworks and TouchBistro add-ons; kiosk-class hardware (a tablet and a printer already have list prices, [S51] [S52])</td><td>Vendor quotes</td><td>Buy-versus-build cost (gaps 6 and 7)</td></tr>
+      <tr><td class="k">8</td><td>Build-versus-buy and hosting cost benchmarks; team effort record</td><td>Keep a time log; ask an IT services firm for an estimate</td><td>Option F and G economics (gap 7)</td></tr>
+      <tr><td class="k">9</td><td>Primary text: NRAI India Food Services Report; DPDP Gazette; NPCI UPI statistics; UNEP India food-service figure</td><td>Obtain the originals</td><td>Replace secondary sources (gaps 5, 8, 9, 10)</td></tr>
+      <tr><td class="k">10</td><td>Legal view: Data Fiduciary status, breach window, PCI self-assessment eligibility</td><td>Qualified legal and compliance advice</td><td>Consent design, payment integration (gaps 9, 10)</td></tr>
+      <tr><td class="k">11</td><td>Peer-reviewed loyalty effect on spend; Indian restaurant attrition from an opened source; validated restaurant Gen-AI evidence</td><td>Literature search</td><td>Loyalty scope; staffing risk; AI claims (gaps 11, 12, 13)</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3 id="s13-research-plan">Primary research plan in brief (item 1)</h3>
+  <div class="warn"><strong>A proposal, not results</strong><p>The <a href="research/primary-research-plan.md">primary research plan</a> says so itself: no interviews, observations or surveys have been done, and every sample size, duration and sampling rule is a proposal for the team to confirm. Owner and date for every activity: <strong>TBD by team</strong>. The samples are sized to be feasible for a student team and are not statistically powered; results would describe the restaurant and sessions observed and must not be extrapolated to "Indian restaurants".</p></div>
+  <div class="tw"><table>
+    <caption>Groups and proposed samples (plan section 2)</caption>
+    <thead><tr><th>Group</th><th>Proposed sample</th><th>Method</th><th>Resolves</th></tr></thead>
+    <tbody>
+      <tr><td>Diners</td><td>12 to 15 short interviews (10 minutes) plus a 6-question intercept survey, aiming for 60 to 100 responses</td><td>Intercept interview and survey while waiting or after paying; adults only</td><td>Wait experience, willingness to use a phone queue, QR and phone-number sharing, no-show fairness (R1 to R3, R8, R9, R13, R14)</td></tr>
+      <tr><td>Host and front-of-house</td><td>3 to 4</td><td>Semi-structured interview, 20 to 30 minutes, ideally after observation</td><td>Waitlist practice, quoted waits, walk-aways, table reset time, fear of job loss (R1, R2, R4, R8, R10, R14)</td></tr>
+      <tr><td>Kitchen lead</td><td>2 to 3</td><td>Semi-structured interview plus a walk-through of ticket handling</td><td>Ticket flow, cook-time variability, what data exists to train and test the model, waste (R5 to R7, R10)</td></tr>
+      <tr><td>Owner or manager</td><td>1 to 2</td><td>Semi-structured interview, 30 to 45 minutes</td><td>Cost and payback view, the KPI number the owner would act on, loyalty, data held, payments, build-versus-buy view (R1, R7, R11 to R16)</td></tr>
+    </tbody>
+  </table></div>
+  <ul>
+    <li><b>Time-and-motion protocol (plan section 4).</b> Two observers per session, one at the door and queue and one at the kitchen pass and tables, on a shared clock. At least two weekday and two weekend service periods, covering lunch and dinner peaks and one quiet period; a one-hour pilot to freeze definitions. Measures: actual and quoted wait and their difference; abandonment split into balked (left before joining) and reneged (left after joining); ticket time; table turn time; the seat-time segments and RevPASH structure of <a class="c" href="research/sources.md">[S26]</a>. The recording sheets use a running party number, never a name or phone number. Observer agreement is checked on the same 10 parties at the start. The kitchen timing rows are the only real labels for the prep-time model and are held out of any fitting.</li>
+    <li><b>DPDP-aware consent (plan section 5).</b> The plan follows the principles in <a class="c" href="research/sources.md">[S1]</a> as a design standard: a separate one-page consent notice stating the purpose, withdrawal at any time with a named contact, answers to access or erasure requests in a team-chosen period never longer than ninety days, a breach message template, data minimisation and deletion dates, participant codes instead of names, and no one under 18 (verifiable parental consent is required for children). Whether DPDP obligations apply to a student research project is not verified. <em class="e n">Evidence needed</em> (programme office or legal adviser).</li>
+    <li><b>Decision triggers.</b> The wait and walk-away rates at which the team would proceed or stop are TBD by team and are to be fixed before data is collected, so the data does not set its own bar. They feed the go/no-go rules in <a href="#s11-plan">section 11</a>.</li>
+  </ul>
+</section>
+
+<!-- ============================ Appendix ============================ -->
+<section id="appendix">
+  <div class="sec-head"><span class="num">A</span><h2>Appendix</h2><span class="tag">Reference</span></div>
+  <ul>
+    <li><a href="../GLOSSARY.md">Glossary</a>: domain terms as used in the code (queue entry, personal link, seating session, kitchen plan, and so on).</li>
+    <li><a href="research/sources.md">Sources</a>: the 52 numbered sources [S1] to [S52] with access dates, limits and trust levels (primary, primary for vendor price only, peer-reviewed, reputable secondary, weak). Weak sources in this document are: S4, S17, S29, S33, S35, S36, S38.</li>
+    <li><a href="research/findings.md">Research findings</a>: the findings by guideline, with the gap list used in section 13.</li>
+    <li><a href="architecture.html">Architecture document</a>: context and container diagrams, data flows, data model, scheduling, ML, security, deployment, technology selection, limitations.</li>
+    <li><a href="adr/README.md">Decision records</a>: ADR 0001 to 0012.</li>
+    <li><a href="research/primary-research-plan.md">Primary research plan</a>: proposed interviews, observation protocol and consent handling (a proposal; no research has been done).</li>
+    <li><a href="../README.md">README</a>, <a href="user-guide.md">user guide</a>, <a href="admin-guide.md">admin guide</a>, <a href="configuration.md">configuration</a>.</li>
+  </ul>
+  <footer>DineFlow PRD, 2026-12-11. Verified against the working tree of branch <code>refactor/restructure-and-docs</code>. Figures and prices are as stated in the cited sources on their access date; none are quotes.</footer>
+</section>
+
+</main>
+</div>
+</body>
+</html>
