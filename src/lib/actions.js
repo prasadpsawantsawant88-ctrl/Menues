@@ -88,8 +88,8 @@ export function syncOrderStatus(state, orderId, now) {
   if (order.status === 'served' && !order.servedAt) order.servedAt = now
 }
 
-function refundItem(state, order, amountExcludingTax) {
-  const previousBase = order.refundedBase || 0
+function refundItem(state, order, amountExcludingTax, now) {
+  const previousBase = order.refundedBase ?? (order.total > 0 ? (order.refundedAmount || 0) * order.subtotal / order.total : 0)
   const nextBase = Math.min(order.subtotal, previousBase + amountExcludingTax)
   const target = order.subtotal > 0 ? Math.round(order.total * nextBase / order.subtotal) : 0
   const amount = Math.max(0, Math.min(order.total - (order.refundedAmount || 0), target - (order.refundedAmount || 0)))
@@ -98,13 +98,19 @@ function refundItem(state, order, amountExcludingTax) {
   if (payment) payment.refundedAmount = (payment.refundedAmount || 0) + amount
   order.refundedAmount = (order.refundedAmount || 0) + amount
   const customer = state.customers.find((c) => c.id === order.customerId)
-  if (customer && amount > 0) {
+  if (customer && nextBase > previousBase) {
     account(customer)
     customer.totalSpend = Math.max(0, customer.totalSpend - amount)
     const reversal = Math.floor((order.pointsEarned || 0) * nextBase / (order.subtotal || 1)) - (order.pointsReversed || 0)
     if (reversal > 0) {
-      addPoints(state, customer, -reversal, 'refund_reversal', Date.now(), { orderId: order.id })
+      addPoints(state, customer, -reversal, 'refund_reversal', now, { orderId: order.id })
       order.pointsReversed = (order.pointsReversed || 0) + reversal
+      customer.lifetimePoints = Math.max(0, customer.lifetimePoints - reversal)
+    }
+    if (nextBase >= order.subtotal && order.rewardPoints && !order.rewardRestored) {
+      addPoints(state, customer, order.rewardPoints, 'reward_restored', now, { orderId: order.id })
+      customer.lifetimePoints -= order.rewardPoints
+      order.rewardRestored = true
     }
   }
   return amount
@@ -130,7 +136,7 @@ function cancelOrderCompletely(state, order, reason, now) {
     const unserved = state.orderItems.filter((i) => i.orderId === order.id && i.status === 'cancelled' && !i.refunded)
     const amt = unserved.reduce((s, i) => s + i.unitPrice * i.qty, 0)
     unserved.forEach((i) => (i.refunded = true))
-    if (amt > 0) refundItem(state, order, amt)
+    if (amt > 0) refundItem(state, order, amt, now)
     if (payment) payment.status = payment.refundedAmount >= order.total ? 'refund_initiated' : payment.status
     order.paymentStatus = order.refundedAmount >= order.total ? 'refund_initiated' : order.paymentStatus
   }
@@ -661,7 +667,7 @@ export function cancelOrderItem(state, { orderItemId }, now) {
   if (task) task.status = 'cancelled'
   if (order.paymentStatus === 'paid') {
     item.refunded = true
-    refundItem(state, order, item.unitPrice * item.qty)
+    refundItem(state, order, item.unitPrice * item.qty, now)
     const menu = state.menu.find((m) => m.id === item.menuItemId)
     if (menu && menu.stock != null) menu.stock += item.qty
     applyOrderItems(state, [item], +1, now, order.id, 'cancelled') // nothing was cooked: ingredients go back
@@ -715,10 +721,15 @@ export function setTaskStatus(state, { taskId, status }, now) {
     if (!order.firstServedAt) order.firstServedAt = now
   }
   if (status === 'cancelled' && item) {
+    if (order.paymentStatus === 'paid' && !item.refunded && ['scheduled', 'received'].includes(task.status)) {
+      const menu = state.menu.find((m) => m.id === item.menuItemId)
+      if (menu && menu.stock != null) menu.stock += item.qty
+      applyOrderItems(state, [item], +1, now, order.id, 'cancelled')
+    }
     item.status = 'cancelled'
     if (order.paymentStatus === 'paid' && !item.refunded) {
       item.refunded = true
-      refundItem(state, order, item.unitPrice * item.qty)
+      refundItem(state, order, item.unitPrice * item.qty, now)
     }
   }
   task.status = status
