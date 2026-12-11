@@ -1077,7 +1077,29 @@ export function assignWaiter(state, { tableId, waiterName }, now) {
   return { session }
 }
 
+export function saveWaiter(state, { waiterId, name, available = true }, now) {
+  const roster = state.waiters ||= []
+  const label = cleanText(name, 40)
+  if (!label) throw new Error('Enter a waiter name')
+  const existing = waiterId ? roster.find(w => w.id === waiterId) : null
+  if (waiterId && !existing) throw new Error('Waiter not found')
+  if (roster.some(w => w.id !== waiterId && w.name.toLowerCase() === label.toLowerCase())) throw new Error('Waiter already exists')
+  const waiter = existing || { id: nextId(state, 'waiter', 'W', 4), createdAt: now }
+  Object.assign(waiter, { name: label, available: available === true })
+  if (!existing) roster.push(waiter)
+  return { waiter }
+}
+export function autoAssignWaiter(state, { tableId }, now) {
+  const roster = (state.waiters || []).filter(w => w.available)
+  const load = w => state.sessions.filter(s => s.status === 'active' && s.waiterName === w.name).reduce((n,s) => n + s.partySize, 0)
+  roster.sort((a,b) => load(a)-load(b) || a.id.localeCompare(b.id))
+  if (!roster.length) throw new Error('No available waiters')
+  return assignWaiter(state, { tableId, waiterName: roster[0].name }, now)
+}
+
 export const ACTIONS = {
+  saveWaiter,
+  autoAssignWaiter,
   assignWaiter,
   checkInReservation,
   createReservation,
