@@ -98,8 +98,12 @@ function refundItem(state, order, amountExcludingTax, now) {
   const target = order.subtotal > 0 ? Math.round(order.total * nextBase / order.subtotal) : 0
   const amount = Math.max(0, Math.min(order.total - (order.refundedAmount || 0), target - (order.refundedAmount || 0)))
   order.refundedBase = nextBase
-  const payment = state.payments.find((p) => p.orderId === order.id && p.status === 'paid')
-  if (payment) payment.refundedAmount = (payment.refundedAmount || 0) + amount
+  let refundLeft = amount
+  for (const payment of state.payments.filter(p=>p.orderId===order.id && p.status==='paid')) {
+    const part = Math.min(refundLeft, Math.max(0,payment.amount-(payment.refundedAmount||0)))
+    payment.refundedAmount=(payment.refundedAmount||0)+part
+    refundLeft-=part
+  }
   order.refundedAmount = (order.refundedAmount || 0) + amount
   const customer = state.customers.find((c) => c.id === order.customerId)
   if (customer && nextBase > previousBase) {
@@ -558,7 +562,7 @@ export function createOrder(state, { type, entryId, tableId, items, clientReques
   return { order }
 }
 
-export function payOrder(state, { orderId, mode = 'demo', outcome = 'success', idempotencyKey, providerPaymentId }, now) {
+export function payOrder(state, { orderId, mode = 'demo', outcome = 'success', idempotencyKey, providerPaymentId, amount }, now) {
   const order = findOrder(state, orderId)
   if (order.status === 'cancelled' || ['refund_initiated', 'refunded'].includes(order.paymentStatus)) throw new Error('This order is closed')
 
@@ -572,10 +576,14 @@ export function payOrder(state, { orderId, mode = 'demo', outcome = 'success', i
     return { payment: paid, order, duplicate: true }
   }
 
+  const collected = state.payments.filter(p=>p.orderId===order.id && p.status==='paid').reduce((n,p)=>n+p.amount,0)
+  const remaining = order.total-collected
+  const charge = amount == null ? remaining : Number(amount)
+  if (!Number.isSafeInteger(charge) || charge<=0 || charge>remaining) throw new Error('Invalid payment amount')
   const payment = {
     id: nextId(state, 'payment', 'P', 5),
     orderId: order.id,
-    amount: order.total,
+    amount: charge,
     currency: 'INR',
     mode, // always 'demo' (simulated)
     status: outcome === 'success' ? 'paid' : 'failed',
@@ -619,6 +627,8 @@ export function payOrder(state, { orderId, mode = 'demo', outcome = 'success', i
   }
 
   state.payments.push(payment)
+  if (charge < remaining) { order.amountCollected = collected+charge; return {payment,order,remaining:remaining-charge,partial:true} }
+  order.amountCollected = order.total
   order.paymentStatus = 'paid'
   order.paymentMode = mode
   order.paidAt = now
@@ -1127,8 +1137,9 @@ export function diningBill(state, { tableId }) {
   if (!session) throw new Error('No active dining session')
   const orders = state.orders.filter(o => o.sessionId === session.id)
   const lines = orders.map(o => ({ orderId:o.id, orderNo:o.orderNo, total:o.total, refunded:o.refundedAmount || 0, paymentStatus:o.paymentStatus, status:o.status }))
-  const paid = lines.filter(o => ['paid','refunded','partially_refunded','refund_initiated'].includes(o.paymentStatus)).reduce((n,o) => n + Math.max(0,o.total-o.refunded),0)
-  const pending = lines.filter(o => o.paymentStatus === 'pending' && o.status !== 'cancelled').reduce((n,o) => n+o.total,0)
+  const partial = orders.filter(o=>o.paymentStatus==='pending').reduce((n,o)=>n+(o.amountCollected||0),0)
+  const paid = partial + lines.filter(o => ['paid','refunded','partially_refunded','refund_initiated'].includes(o.paymentStatus)).reduce((n,o) => n + Math.max(0,o.total-o.refunded),0)
+  const pending = lines.filter(o => o.paymentStatus === 'pending' && o.status !== 'cancelled').reduce((n,o) => n+o.total,0)-partial
   return { bill:{ sessionId:session.id, tableId, lines, paid, pending, total:paid+pending } }
 }
 
