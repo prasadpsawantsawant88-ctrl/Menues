@@ -300,6 +300,7 @@ export function openSession(state, { session }, now) {
 // Staff only: replace a lost or leaked personal link with a fresh one.
 export function renewSession(state, { entryId }, now) {
   const entry = findEntry(state, entryId)
+  if (!ACTIVE_ENTRY.includes(entry.status) && !(entry.status === 'seated' && state.sessions.some(s => s.id === entry.sessionId && s.status === 'active'))) throw new Error('Only active visits can receive a new personal link')
   entry.sessionToken = newSessionToken()
   entry.sessionExpiresAt = now + (state.settings.sessionHours || 6) * 60 * MIN
   entry.sessionOpenedAt = null
