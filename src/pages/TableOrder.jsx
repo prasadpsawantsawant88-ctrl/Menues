@@ -15,6 +15,7 @@ export default function TableOrder() {
   const [party, setParty] = useState(2)
   const [error, setError] = useState('')
   const [serviceMessage, setServiceMessage] = useState('')
+  const [bill, setBill] = useState(null)
   const table = state.tables.find((t) => t.id === tableId.toUpperCase())
 
   if (!table) {
@@ -65,6 +66,8 @@ export default function TableOrder() {
       {error && <div className="px-4"><Notice tone="bad">{error}</Notice></div>}
       <div className="p-4 flex flex-wrap gap-2">{[['water','Water'],['assistance','Call waiter'],['bill','Request bill']].map(([kind,label]) => <button key={kind} className="btn-ghost" onClick={async () => { const r = await act('requestService',{tableId:table.id,kind}); setError(r.ok ? '' : r.error); if(r.ok) setServiceMessage('Request sent to staff') }}>{label}</button>)}</div>
       {serviceMessage && <div className="px-4"><Notice>{serviceMessage}</Notice></div>}
+      <div className="p-4"><button className="btn-ghost" onClick={async () => { const r = await act('diningBill',{tableId:table.id}); setBill(r.ok ? r.bill : null); setError(r.ok ? '' : r.error) }}>View consolidated bill</button>
+      {bill && <div className="card mt-2 p-3"><h2 className="font-bold">Dining summary</h2>{bill.lines.map(l => <div key={l.orderId}>{l.orderNo} · ₹{l.total} · refunded ₹{l.refunded}</div>)}<div>Paid: ₹{bill.paid}</div><div>Pending: ₹{bill.pending}</div><strong>Total: ₹{bill.total}</strong></div>}</div>
       <MenuBrowser mode="qr" table={table} onPaid={(id) => navigate(`/order/${id}`)} />
     </CustomerShell>
   )
