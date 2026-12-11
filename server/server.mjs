@@ -172,6 +172,8 @@ function view(role) {
     customers: [],
     payments: [],
     reservations: [],
+    serviceRequests: [],
+    waiters: [],
     queue: base.queue.map(({ phone, name, customerId, sessionToken, ...rest }) => rest),
     orders: base.orders.map(({ clientRequestId, customerId, ...rest }) => rest),
   }
@@ -187,7 +189,7 @@ function viewJson(role) {
   return json
 }
 
-const PUBLIC_ACTIONS = new Set(['joinQueue', 'openSession', 'ackCall', 'cancelEntry', 'createOrder', 'payOrder', 'cancelOrderItem', 'seatWalkIn', 'myLoyalty'])
+const PUBLIC_ACTIONS = new Set(['joinQueue', 'openSession', 'ackCall', 'cancelEntry', 'createOrder', 'payOrder', 'cancelOrderItem', 'seatWalkIn', 'myLoyalty', 'requestService'])
 const KITCHEN_ACTIONS = new Set(['setTaskStatus', 'delayTask', 'setTaskPriority', 'startTaskNow', 'reportUnavailable'])
 const ADMIN_ACTIONS = new Set(['upsertMenuItem', 'deleteMenuItem', 'setAvailability', 'upsertTable', 'deleteTable', 'updateSettings', 'updateStation',
   'upsertIngredient', 'deleteIngredient', 'receiveStock', 'adjustStock', 'setStockCount', 'upsertCategory', 'deleteCategory',
@@ -218,7 +220,7 @@ function authorize(role, name, args) {
   if (name === 'myLoyalty') return state.queue.some((q) => ownsEntry(q, args.session, now)) ? null : { status: 403, error: 'Open your personal link to see your rewards' }
   if (name === 'ackCall' || name === 'cancelEntry') return needsOwner(args.entryId)
   if (name === 'createOrder' && args.type === 'preorder') return needsOwner(args.entryId)
-  if (PUBLIC_DEPLOYMENT && name === 'createOrder' && args.type !== 'preorder') {
+  if (name === 'requestService' || (PUBLIC_DEPLOYMENT && name === 'createOrder' && args.type !== 'preorder')) {
     const table = state.tables.find(t => t.id === args.tableId)
     const visit = state.sessions.find(s => s.id === table?.sessionId && s.status === 'active')
     return needsOwner(visit?.queueEntryId)
