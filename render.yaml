@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: menues
+    runtime: node
+    plan: free
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SECRET_KEY
+        sync: false
+      - key: MENUES_RESTAURANT_ID
+        value: demo
+      - key: PUBLIC_BASE_URL
+        sync: false
+      - key: ADMIN_PIN
+        sync: false
+      - key: STAFF_PIN
+        sync: false
+      - key: KITCHEN_PIN
+        sync: false
