@@ -47,6 +47,13 @@ const SECRET_FILE = path.join(DATA_DIR, 'admin-secret.txt')
 fs.mkdirSync(DATA_DIR, { recursive: true })
 
 const ACCOUNTS = DEMO_ACCOUNTS.map((a) => ({ ...a, pin: env[`${a.role.toUpperCase()}_PIN`] || a.pin }))
+const PUBLIC_DEPLOYMENT = env.MENUES_PUBLIC_DEPLOYMENT === 'true'
+if (PUBLIC_DEPLOYMENT) {
+  if (!env.SUPABASE_URL || !(env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY)) throw new Error('Public deployment requires cloud storage')
+  if (!/^https:\/\/[a-z0-9.-]+$/i.test(env.PUBLIC_BASE_URL || '')) throw new Error('Public deployment requires an HTTPS PUBLIC_BASE_URL')
+  const pins = ACCOUNTS.map(a => env[`${a.role.toUpperCase()}_PIN`])
+  if (pins.some((pin,i) => !pin || pin.length < 8 || pin === DEMO_ACCOUNTS[i].pin) || new Set(pins).size !== pins.length) throw new Error('Public deployment requires distinct staff credentials of at least 8 characters')
+}
 const WEBHOOK = env.POWER_AUTOMATE_WEBHOOK_URL || ''
 
 // Local-only secret for reset/stop scripts. Never sent to a browser.
@@ -215,7 +222,7 @@ function authorize(role, name, args) {
     const order = state.orders.find((o) => o.id === orderId)
     if (order?.type === 'preorder') return needsOwner(order.queueEntryId)
   }
-  if (name === 'seatWalkIn' && !state.settings.demoShortcuts) return { status: 403, error: 'Ask the host to seat you' }
+  if (name === 'seatWalkIn' && (PUBLIC_DEPLOYMENT || !state.settings.demoShortcuts)) return { status: 403, error: 'Ask the host to seat you' }
   return null
 }
 
@@ -275,13 +282,14 @@ const clients = new Set()
 function broadcast() {
   for (const c of clients) {
     try {
+      if (roleOf(c.req) !== c.role) { c.res.end(); clients.delete(c); continue }
       c.res.write(`event: state\ndata: ${viewJson(c.role)}\n\n`)
     } catch { clients.delete(c) }
   }
 }
 setInterval(() => {
   for (const c of clients) {
-    try { c.res.write(': keep-alive\n\n') } catch { clients.delete(c) }
+    try { if (roleOf(c.req) !== c.role) { c.res.end(); clients.delete(c); continue } c.res.write(': keep-alive\n\n') } catch { clients.delete(c) }
   }
 }, 15000).unref()
 
@@ -349,7 +357,7 @@ function readBody(req) {
 let tunnelUrl = ''
 
 function resolvedBaseUrl() {
-  return state.settings.publicBaseUrl || tunnelUrl || env.PUBLIC_BASE_URL || lanUrls()[0] || `http://localhost:${PORT}`
+  return (PUBLIC_DEPLOYMENT ? env.PUBLIC_BASE_URL : '') || state.settings.publicBaseUrl || tunnelUrl || env.PUBLIC_BASE_URL || lanUrls()[0] || `http://localhost:${PORT}`
 }
 
 // ───────────────────────── API ─────────────────────────
@@ -379,7 +387,7 @@ async function handleApi(req, res, pathname) {
     if (clients.size > 300) return sendJson(res, 503, { error: 'Too many open screens' })
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' })
     res.write(`retry: 2000\nevent: state\ndata: ${viewJson(role)}\n\n`)
-    const client = { res, role }
+    const client = { res, role, req }
     clients.add(client)
     req.on('close', () => clients.delete(client))
     return
@@ -394,7 +402,7 @@ async function handleApi(req, res, pathname) {
     if (!account) return sendJson(res, 401, { ok: false, error: 'Wrong username or PIN' })
     const token = crypto.randomBytes(32).toString('hex')
     logins.set(token, { role: account.role, username: account.username, at: Date.now() })
-    const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : ''
+    const secure = PUBLIC_DEPLOYMENT || req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : ''
     return sendJson(res, 200, { ok: true, role: account.role, username: account.username }, { 'Set-Cookie': `dfauth=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${LOGIN_TTL / 1000}${secure}` })
   }
 
@@ -444,6 +452,7 @@ async function handleApi(req, res, pathname) {
   }
 
   if (req.method === 'POST' && pathname === '/api/reset') {
+    if (PUBLIC_DEPLOYMENT) return sendJson(res, 403, { ok: false, error: 'Reset disabled in public deployment' })
     const allowed = role === 'admin' || (req.headers['x-dineflow-secret'] && safeEqual(req.headers['x-dineflow-secret'], ADMIN_SECRET))
     if (!allowed) return sendJson(res, 403, { ok: false, error: 'Admin only' })
     await serializeMutation(async () => {
