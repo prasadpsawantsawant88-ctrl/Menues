@@ -4,10 +4,28 @@ import { Modal, Notice } from './ui.jsx'
 import { useStore } from '../lib/store.jsx'
 import { fmtMoney } from '../lib/util.js'
 
-// Simulated payment for the demo: press Pay, the payment succeeds, the order is saved as paid in the
-// shared database and every screen (kitchen, staff, admin) updates. No payment provider, no card details.
+const CHECKOUT = 'https://checkout.razorpay.com/v1/checkout.js'
+let checkoutLoading = null
+
+// Razorpay's own payment window, loaded only when someone chooses it.
+function loadCheckout() {
+  if (window.Razorpay) return Promise.resolve()
+  checkoutLoading ||= new Promise((resolve, reject) => {
+    const s = document.createElement('script')
+    s.src = CHECKOUT
+    s.onload = resolve
+    s.onerror = () => { checkoutLoading = null; s.remove(); reject(new Error('Could not open Razorpay. Check your connection, or use the simulated payment.')) }
+    document.head.appendChild(s)
+  })
+  return checkoutLoading
+}
+
+// Two ways to pay, and neither moves real money:
+//  - Razorpay in test mode, when the server has test keys. Razorpay shows its own window; our server checks the result.
+//  - A simulated payment, always there as the backup: press Pay, the payment succeeds, the order is saved as paid in the
+// shared database and every screen (kitchen, staff, admin) updates.
 export default function PaymentModal({ orderId, onClose, onPaid }) {
-  const { state, act } = useStore()
+  const { state, act, razorpay, config } = useStore()
   const order = state.orders.find((o) => o.id === orderId)
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState(false)
@@ -26,8 +44,49 @@ export default function PaymentModal({ orderId, onClose, onPaid }) {
       setBusy(false)
       return setError(r.error)
     }
+    finish()
+  }
+
+  const finish = () => {
     setDone(true)
     setTimeout(() => onPaid(order.id), 1400) // show the success message, then go to the next page
+  }
+
+  const payWithRazorpay = async () => {
+    if (busy) return
+    setBusy(true)
+    setError('')
+    const stop = (message) => { setBusy(false); setError(message) }
+    try {
+      const r = await razorpay('start', { orderId: order.id })
+      if (!r.ok) return stop(r.error)
+      if (r.paid) return finish() // an earlier payment had already gone through
+      await loadCheckout()
+      let answered = false
+      const checkout = new window.Razorpay({
+        key: r.keyId,
+        order_id: r.razorpayOrderId,
+        amount: r.amount,
+        currency: r.currency,
+        name: r.name,
+        description: r.description,
+        theme: { color: '#0d9488' },
+        handler: async (res) => {
+          answered = true
+          const c = await razorpay('confirm', { orderId: order.id, paymentId: res.razorpay_payment_id, signature: res.razorpay_signature })
+          if (c.ok) finish()
+          else stop(c.error)
+        },
+        modal: { ondismiss: () => { if (!answered) stop('Payment window closed. If you had already paid, press Pay with Razorpay again and we will find it.') } },
+      })
+      checkout.on('payment.failed', (res) => {
+        const paymentId = res?.error?.metadata?.payment_id
+        if (paymentId) razorpay('failed', { orderId: order.id, paymentId }) // tells the restaurant; the window stays open to try again
+      })
+      checkout.open()
+    } catch (e) {
+      stop(e.message || 'Could not open Razorpay.')
+    }
   }
 
   // Demo only (Admin → "demo shortcuts"): record a declined test payment, so the class can watch the
@@ -67,9 +126,12 @@ export default function PaymentModal({ orderId, onClose, onPaid }) {
           <div className="flex justify-between text-slate-600"><span>GST ({state.settings.gstPercent}%)</span><span>{fmtMoney(order.tax)}</span></div>
           <div className="mt-1 flex justify-between text-base font-extrabold"><span>Total</span><span>{fmtMoney(order.total)}</span></div>
         </div>
-        <Notice tone="info">Demo payment: no real money moves and no card details are needed.</Notice>
+        <Notice tone="info">{config?.razorpay ? 'Test mode: no real money moves. Never type a real card number; use Razorpay’s test details.' : 'Demo payment: no real money moves and no card details are needed.'}</Notice>
         {error && <Notice tone="bad">{error}</Notice>}
-        <button className="btn-primary w-full !py-3 text-base" disabled={busy} onClick={pay}>{busy ? 'Processing…' : `Pay ${fmtMoney(order.total)}`}</button>
+        {config?.razorpay && (
+          <button className="btn-primary w-full !py-3 text-base" disabled={busy} onClick={payWithRazorpay}>{busy ? 'Processing…' : `Pay ${fmtMoney(order.total)} with Razorpay (test)`}</button>
+        )}
+        <button className={`${config?.razorpay ? 'btn-ghost' : 'btn-primary'} w-full !py-3 text-base`} disabled={busy} onClick={pay}>{config?.razorpay ? 'Simulated payment (backup)' : busy ? 'Processing…' : `Pay ${fmtMoney(order.total)}`}</button>
         {state.settings.demoShortcuts && (
           <button type="button" className="w-full text-center text-sm text-slate-500 underline" disabled={busy} onClick={simulateFailure}>Simulate a failed payment (demo)</button>
         )}

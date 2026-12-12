@@ -156,6 +156,22 @@ function ServerStore({ children }) {
     }
   }, [])
 
+  // Razorpay test mode: step is 'start', 'confirm' or 'failed'. The server does all the checking.
+  const razorpay = useCallback(async (step, args) => {
+    try {
+      const res = await fetch(`/api/razorpay/${step}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...args, session: sessionRef.current }),
+      })
+      const data = await res.json()
+      if (data.ok && data.rev) await waitForRev(data.rev)
+      return data
+    } catch {
+      return { ok: false, error: 'Cannot reach the restaurant server. Check your connection and press Pay with Razorpay again: a payment that went through is never taken twice.' }
+    }
+  }, [])
+
   const login = useCallback(async (username, pin) => {
     try {
       const res = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, pin }) })
@@ -193,11 +209,11 @@ function ServerStore({ children }) {
   const value = useMemo(() => {
     if (!state) return null
     return {
-      mode: 'server', state, act, resetDemo, online, connected: connected && online, config, demoLogins: !!config?.demoLogins, auth, login, logout, verifyKioskPin, setSession,
+      mode: 'server', state, act, razorpay, resetDemo, online, connected: connected && online, config, demoLogins: !!config?.demoLogins, auth, login, logout, verifyKioskPin, setSession,
       baseUrl: resolveBaseUrl(state.settings, config),
       syncStatus: connected ? 'live' : 'reconnecting',
     }
-  }, [state, act, resetDemo, online, connected, config, auth, login, logout, verifyKioskPin, setSession])
+  }, [state, act, razorpay, resetDemo, online, connected, config, auth, login, logout, verifyKioskPin, setSession])
 
   if (!value) return <Splash text={slow ? 'Cannot reach the restaurant server' : 'Connecting to the restaurant…'} error={slow ? 'Check that this device is on the same Wi-Fi as the laptop and that DineFlow is running (START_DEMO). Retrying automatically.' : undefined} />
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>

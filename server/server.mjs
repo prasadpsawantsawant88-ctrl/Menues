@@ -13,6 +13,7 @@
 import http from 'node:http'
 import { createCloudStore } from './cloud-state.mjs'
 import { createAlertSender } from './alerts.mjs'
+import { createRazorpay } from './razorpay.mjs'
 import fs from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
@@ -69,6 +70,9 @@ const TIME_ZONE = env.MENUES_TIME_ZONE || DEFAULT_TIME_ZONE // the restaurant's 
 try { new Intl.DateTimeFormat('en', { timeZone: TIME_ZONE }) } catch { throw new Error(`MENUES_TIME_ZONE is not a valid time zone: ${TIME_ZONE}`) }
 // Paying one order in several goes (split / partial payments) is unfinished: off unless explicitly enabled.
 const SPLIT_PAYMENTS = env.MENUES_SPLIT_PAYMENTS === 'true'
+// Razorpay test mode: off unless both test keys are set. The address can be changed only for tests on this computer.
+const RAZORPAY_BASE = /^http:\/\/127\.0\.0\.1:\d+$/.test(env.RAZORPAY_TEST_BASE || '') && !PUBLIC_DEPLOYMENT ? env.RAZORPAY_TEST_BASE : undefined
+const razorpay = createRazorpay({ keyId: env.RAZORPAY_KEY_ID, keySecret: env.RAZORPAY_KEY_SECRET, baseUrl: RAZORPAY_BASE })
 
 // Local-only secret for reset/stop scripts. Never sent to a browser.
 if (!fs.existsSync(SECRET_FILE)) fs.writeFileSync(SECRET_FILE, crypto.randomBytes(24).toString('hex'), { mode: 0o600 })
@@ -194,7 +198,7 @@ function view(role) {
     serviceRequests: [],
     waiters: [],
     queue: base.queue.map(({ phone, name, customerId, sessionToken, ...rest }) => rest),
-    orders: base.orders.map(({ clientRequestId, customerId, ...rest }) => rest),
+    orders: base.orders.map(({ clientRequestId, customerId, razorpayOrderId, razorpayAmount, ...rest }) => rest),
   }
 }
 
@@ -401,6 +405,77 @@ function resolvedBaseUrl() {
   return (PUBLIC_DEPLOYMENT ? env.PUBLIC_BASE_URL : '') || state.settings.publicBaseUrl || tunnelUrl || env.PUBLIC_BASE_URL || lanUrls()[0] || `http://localhost:${PORT}`
 }
 
+// ───────────────────────── Razorpay (test mode) ─────────────────────────
+
+const amountDue = (s, order) => order.total - s.payments.filter((p) => p.orderId === order.id && p.status === 'paid').reduce((n, p) => n + p.amount, 0)
+const belongsTo = (payment, order) => !!order.razorpayOrderId && payment.order_id === order.razorpayOrderId && payment.currency === 'INR'
+
+// Razorpay has the (test) money. Mark the order paid, or send the money back if that is no longer possible,
+// for example because a dish sold out or the order was already paid another way.
+async function settleRazorpay(orderId, payment) {
+  const order = state.orders.find((o) => o.id === orderId)
+  if (!order || !belongsTo(payment, order)) throw new Error('This payment does not belong to this order')
+  if (payment.status === 'authorized') payment = await razorpay.capture(payment)
+  if (payment.status !== 'captured' || !belongsTo(payment, order)) throw new Error('Razorpay has not confirmed this payment')
+  let problem
+  try {
+    const result = await commit((draft, now) => ACTIONS.payOrder(draft, { orderId, mode: 'razorpay_test', outcome: 'success', idempotencyKey: `rzp:${payment.id}`, providerPaymentId: payment.id, amount: payment.amount / 100 }, now))
+    if (result.payment?.providerPaymentId === payment.id) return result
+    problem = 'This order was already paid.'
+  } catch (e) {
+    problem = e.message
+  }
+  try {
+    await razorpay.refund(payment.id)
+  } catch {
+    console.warn(`Razorpay test payment ${payment.id} for ${orderId} needs a manual refund`)
+    throw new Error(`${problem} Your test payment could not be returned automatically. Please show this to the staff: ${payment.id}`)
+  }
+  throw new Error(`${problem} Your test payment has been returned.`)
+}
+
+async function handleRazorpay(step, args) {
+  const find = () => state.orders.find((o) => o.id === args.orderId)
+  const order = find()
+  if (!order) throw new Error('Order not found')
+
+  if (step === 'start') {
+    // The guest may have paid and lost the connection before we heard about it: look first, never charge twice.
+    if (order.razorpayOrderId && order.paymentStatus !== 'paid') {
+      const done = (await razorpay.orderPayments(order.razorpayOrderId)).find((p) => ['captured', 'authorized'].includes(p.status))
+      if (done) { await settleRazorpay(order.id, done); return { paid: true } }
+    }
+    if (find().paymentStatus === 'paid') return { paid: true }
+    if (order.status === 'cancelled' || ['refund_initiated', 'refunded'].includes(order.paymentStatus)) throw new Error('This order is closed')
+    const amount = amountDue(state, order)
+    if (amount < 1) throw new Error('There is nothing to pay on this order')
+    let id = order.razorpayAmount === amount ? order.razorpayOrderId : null
+    if (!id) {
+      const made = await razorpay.createOrder({ amount, receipt: order.id })
+      id = await commit((draft) => {
+        const o = draft.orders.find((x) => x.id === order.id)
+        if (!o || o.paymentStatus === 'paid' || amountDue(draft, o) !== amount) throw new Error('The order changed. Please try again.')
+        if (!o.razorpayOrderId || o.razorpayAmount !== amount) { o.razorpayOrderId = made.id; o.razorpayAmount = amount }
+        return o.razorpayOrderId // two quick taps share one Razorpay order
+      })
+    }
+    return { keyId: razorpay.keyId, razorpayOrderId: id, amount: amount * 100, currency: 'INR', name: state.settings.restaurantName, description: `Order ${order.orderNo}` }
+  }
+
+  if (step === 'confirm') {
+    if (!order.razorpayOrderId || !razorpay.validSignature(order.razorpayOrderId, String(args.paymentId || ''), args.signature)) throw new Error('This payment could not be verified')
+    await settleRazorpay(order.id, await razorpay.payment(args.paymentId))
+    return { paid: true }
+  }
+
+  // 'failed': the guest's browser says a payment was declined. Believe it only if Razorpay says so too.
+  const payment = await razorpay.payment(args.paymentId)
+  if (!belongsTo(payment, order) || payment.status !== 'failed') throw new Error('Razorpay does not show a failed payment')
+  const result = await commit((draft, now) => ACTIONS.payOrder(draft, { orderId: order.id, mode: 'razorpay_test', outcome: 'fail', idempotencyKey: `rzp-fail:${payment.id}`, providerPaymentId: payment.id }, now))
+  if (!result.duplicate) sendAlert('payment_failed', { order: order.orderNo, amount: order.total })
+  return { recorded: true }
+}
+
 // ───────────────────────── API ─────────────────────────
 
 async function handleApi(req, res, pathname) {
@@ -417,6 +492,7 @@ async function handleApi(req, res, pathname) {
       lanUrls: lanUrls(),
       powerAutomate: !!WEBHOOK, // kept for older screens
       alerts: !!WEBHOOK,
+      razorpay: razorpay.enabled, // test mode only
       demoLogins: DEMO_LOGINS, // the sign-in pages list the demo PINs only while those PINs really work
     })
   }
@@ -497,6 +573,21 @@ async function handleApi(req, res, pathname) {
       if (name === 'payOrder' && safeArgs.outcome === 'fail') sendAlert('payment_failed', { order: result.order?.orderNo || safeArgs.orderId, amount: result.order?.total })
       if (name === 'delayTask' && result.task) sendAlert('kitchen_order_delayed', { trigger: 'kitchen_flag', dish: result.task.itemName, station: result.task.station, table: result.task.tableId || null, minutesLate: result.minutes, totalDelayMin: result.task.delayMin })
       return sendJson(res, 200, { ok: true, rev: state.meta.rev, ...scrubResult(role, name, result) })
+    } catch (e) {
+      return sendJson(res, 200, { ok: false, error: e.message || 'Something went wrong' })
+    }
+  }
+
+  const step = req.method === 'POST' && /^\/api\/razorpay\/(start|confirm|failed)$/.exec(pathname)?.[1]
+  if (step) {
+    if (!razorpay.enabled) return sendJson(res, 404, { ok: false, error: 'Razorpay test mode is off' })
+    if (limited('rzp:' + ip, 30, 60000)) return sendJson(res, 429, { ok: false, error: 'Too many requests. Please slow down.' })
+    const args = await readBody(req)
+    const denied = authorize(role, 'payOrder', args) // the same rule as the Pay button: only the guest who owns the order
+    if (denied) return sendJson(res, denied.status, { ok: false, error: denied.error })
+    try {
+      const result = await handleRazorpay(step, args)
+      return sendJson(res, 200, { ok: true, rev: state.meta.rev, ...result })
     } catch (e) {
       return sendJson(res, 200, { ok: false, error: e.message || 'Something went wrong' })
     }

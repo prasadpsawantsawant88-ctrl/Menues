@@ -50,7 +50,7 @@ PHONE KIOSK:     http://192.168.1.20:5173/kiosk
 | Kitchen | Full-screen, by station or by order, Start / Ready / Served, +5 min, Rush, out-of-stock, manual override |
 | Admin | Menu with recipes and live margin, inventory, floor-plan editor, prep-time model, loyalty, tables and QR, chefs per station, kiosk PIN, base URL, session lifetime |
 | Analytics | 10 KPIs, charts, four process-flow diagrams (`/how-it-works`) |
-| Payments | Simulated: press **Pay**, "Payment successful". No payment provider, no card data. |
+| Payments | Simulated: press **Pay**, "Payment successful". Optional: [Razorpay in test mode](docs/integrations/razorpay-test-mode.md), where Razorpay shows its own window and the server checks each payment. No real money, and no card data reaches Menues. |
 | Alerts (optional) | Power Automate webhook: queue threshold, delayed dish, failed payment, no-show, table available |
 | No SMS | There is no SMS code anywhere. Notifications are in-app only. |
 

@@ -588,7 +588,7 @@ export function payOrder(state, { orderId, mode = 'demo', outcome = 'success', i
     orderId: order.id,
     amount: charge,
     currency: 'INR',
-    mode, // always 'demo' (simulated)
+    mode, // 'demo' (simulated) or 'razorpay_test' (set by the server only, after it has checked the payment)
     status: outcome === 'success' ? 'paid' : 'failed',
     idempotencyKey: idempotencyKey || null,
     providerPaymentId: providerPaymentId || null,
@@ -596,7 +596,7 @@ export function payOrder(state, { orderId, mode = 'demo', outcome = 'success', i
   }
 
   if (outcome !== 'success') {
-    payment.failureReason = 'Payment declined (simulated)'
+    payment.failureReason = mode === 'razorpay_test' ? 'Payment declined (Razorpay test mode)' : 'Payment declined (simulated)'
     state.payments.push(payment)
     order.lastPaymentFailure = now
     if (order.queueEntryId) notify(state, { kind: 'payment_failed', entryId: order.queueEntryId, orderId: order.id, body: `Payment for order ${order.orderNo} failed. No money was taken. Please retry.` }, now)

@@ -12,9 +12,10 @@
     "build": "vite build",
     "test:engines": "node scripts/test-engines.mjs",
     "test:server": "node scripts/test-server.mjs",
+    "test:razorpay": "node scripts/test-razorpay.mjs",
     "test:n8n": "node scripts/test-n8n.mjs",
     "test:e2e": "node scripts/e2e.cjs",
-    "test": "npm run test:engines && npm run test:server && npm run test:n8n",
+    "test": "npm run test:engines && npm run test:server && npm run test:n8n && npm run test:razorpay",
     "online": "node scripts/online.mjs"
   },
   "dependencies": {
