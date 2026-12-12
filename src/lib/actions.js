@@ -562,7 +562,9 @@ export function createOrder(state, { type, entryId, tableId, items, clientReques
   return { order }
 }
 
-export function payOrder(state, { orderId, mode = 'demo', outcome = 'success', idempotencyKey, providerPaymentId, amount }, now) {
+// Part payments (paying an order in several goes) are switched off unless the caller passes allowPartial;
+// the server sets it from MENUES_SPLIT_PAYMENTS and never takes it from the customer.
+export function payOrder(state, { orderId, mode = 'demo', outcome = 'success', idempotencyKey, providerPaymentId, amount, allowPartial = false }, now) {
   const order = findOrder(state, orderId)
   if (order.status === 'cancelled' || ['refund_initiated', 'refunded'].includes(order.paymentStatus)) throw new Error('This order is closed')
 
@@ -580,6 +582,7 @@ export function payOrder(state, { orderId, mode = 'demo', outcome = 'success', i
   const remaining = order.total-collected
   const charge = amount == null ? remaining : Number(amount)
   if (!Number.isSafeInteger(charge) || charge<=0 || charge>remaining) throw new Error('Invalid payment amount')
+  if (charge < remaining && !allowPartial) throw new Error('Part payments are switched off. Please pay the full amount.')
   const payment = {
     id: nextId(state, 'payment', 'P', 5),
     orderId: order.id,
@@ -796,7 +799,7 @@ export function delayTask(state, { taskId, minutes = 5 }, now) {
   } else throw new Error('Only scheduled or cooking dishes can be delayed')
   task.delayMin = (task.delayMin || 0) + m
   task.delayNote = `Kitchen delay +${m} min`
-  return { task }
+  return { task, minutes: m }
 }
 
 export function setTaskPriority(state, { taskId, priority }, now) {

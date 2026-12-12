@@ -343,3 +343,10 @@ export function expectedSeatAtForEntry(state, entry, now) {
   const p = predictEntry(state, entry, now)
   return p?.seatAt || now + 60 * MIN
 }
+
+// Whole minutes a dish has been cooking. The start time comes from the server's clock and "now" from the
+// screen's clock; when the screen runs a few seconds behind, the raw difference is negative ("-1 min").
+export function cookingMinutes(task, now) {
+  if (!task?.startedAt) return 0
+  return Math.max(0, Math.floor((now - task.startedAt) / MIN))
+}

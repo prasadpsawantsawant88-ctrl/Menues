@@ -3,7 +3,7 @@ import { AlertTriangle, Check, ChefHat, Clock, Flame, Pause, Play, Truck } from 
 import { Link } from 'react-router-dom'
 import { RequireRole, StatusBanners } from '../components/Layouts.jsx'
 import { useStore, useNow } from '../lib/store.jsx'
-import { computeKitchenPlan, stationLoad } from '../lib/engines.js'
+import { computeKitchenPlan, cookingMinutes, stationLoad } from '../lib/engines.js'
 import { fmtTime, MIN } from '../lib/util.js'
 
 export default function Kitchen() {
@@ -41,7 +41,7 @@ function KitchenInner() {
     const p = plan.plans[t.id]
     const late = t.status === 'scheduled' && t.delayMin > 0
     const startsIn = t.status === 'scheduled' ? Math.ceil((t.scheduledStart - now) / MIN) : null
-    const elapsed = t.status === 'preparing' ? Math.floor((now - t.startedAt) / MIN) : null
+    const elapsed = t.status === 'preparing' ? cookingMinutes(t, now) : null
     const overdue = t.status === 'preparing' && elapsed > t.durationMin
     return (
       <div className={`rounded-2xl border-l-8 bg-slate-800 p-4 ${STATUS_BG[t.status]} ${t.priority === 'high' ? 'ring-2 ring-red-500' : ''}`}>
@@ -74,7 +74,7 @@ function KitchenInner() {
           {['scheduled', 'received'].includes(t.status) && <button className="rounded-xl bg-orange-500 px-4 py-2.5 text-base font-bold text-white" onClick={() => run('setTaskStatus', { taskId: t.id, status: 'preparing' })}><Play size={16} className="mr-1 inline" />{t.status === 'scheduled' ? 'Start now' : 'Start'}</button>}
           {t.status === 'preparing' && <button className="rounded-xl bg-emerald-500 px-4 py-2.5 text-base font-bold text-white" onClick={() => run('setTaskStatus', { taskId: t.id, status: 'ready' })}><Check size={16} className="mr-1 inline" />Mark ready</button>}
           {t.status === 'ready' && <button className="rounded-xl bg-sky-500 px-4 py-2.5 text-base font-bold text-white" onClick={() => run('setTaskStatus', { taskId: t.id, status: 'served' })}><Truck size={16} className="mr-1 inline" />Served</button>}
-          {['scheduled', 'preparing'].includes(t.status) && <button className="rounded-xl bg-slate-600 px-3 py-2.5 text-sm font-bold" onClick={() => run('delayTask', { taskId: t.id, minutes: 5 })}><Pause size={14} className="mr-1 inline" />+5 min</button>}
+          {['scheduled', 'preparing'].includes(t.status) && <button className="rounded-xl bg-slate-600 px-3 py-2.5 text-sm font-bold" title="Flag a 5-minute delay (also alerts the team, if alerts are set up)" onClick={() => run('delayTask', { taskId: t.id, minutes: 5 })}><Pause size={14} className="mr-1 inline" />+5 min</button>}
           {t.status !== 'ready' && <button className="rounded-xl bg-slate-600 px-3 py-2.5 text-sm font-bold" onClick={() => run('setTaskPriority', { taskId: t.id, priority: t.priority === 'high' ? 'normal' : 'high' })}>{t.priority === 'high' ? 'Normal priority' : 'Rush'}</button>}
           {['scheduled', 'received', 'preparing'].includes(t.status) && <button className="rounded-xl bg-red-900/70 px-3 py-2.5 text-sm font-bold text-red-100" onClick={() => { if (confirm(`Out of ingredients for ${t.itemName}? It will be cancelled, refunded and hidden from the menu.`)) run('reportUnavailable', { taskId: t.id }) }}>Out of stock</button>}
         </div>
