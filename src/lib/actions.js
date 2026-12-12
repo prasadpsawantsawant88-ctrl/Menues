@@ -410,8 +410,14 @@ export function endSession(state, { tableId }, now) {
   if (table.status !== 'occupied') throw new Error('Table is not occupied')
   const session = state.sessions.find((s) => s.id === table.sessionId)
   if (session) {
-    const unresolved = state.orders.some((o) => o.sessionId === session.id && (!['served', 'cancelled'].includes(o.status) || (o.status !== 'cancelled' && o.paymentStatus !== 'paid')))
-    if (unresolved) throw new Error('Resolve outstanding orders before closing this dining session')
+    const unresolved = state.orders.filter((o) => o.sessionId === session.id && (!['served', 'cancelled'].includes(o.status) || (o.status !== 'cancelled' && o.paymentStatus !== 'paid')))
+    if (unresolved.length) {
+      // Say exactly what is left, so staff know what to do next.
+      const dishes = state.tasks.filter((t) => unresolved.some((o) => o.id === t.orderId) && !['served', 'cancelled'].includes(t.status)).map((t) => t.itemName)
+      const unpaid = unresolved.filter((o) => o.paymentStatus !== 'paid').map((o) => o.orderNo)
+      const left = [dishes.length && `not served yet: ${dishes.join(', ')}`, unpaid.length && `not paid: order ${unpaid.join(', ')}`].filter(Boolean).join('; ')
+      throw new Error(`${table.id} cannot be closed. ${left ? left[0].toUpperCase() + left.slice(1) : 'An order is still open'}. Finish or cancel it first.`)
+    }
     session.status = 'ended'
     session.endedAt = now
     for (const request of state.serviceRequests || []) if (request.sessionId === session.id && request.status === 'open') { request.status = 'closed'; request.resolvedAt = now }
