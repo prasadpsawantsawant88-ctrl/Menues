@@ -70,7 +70,8 @@ function StaffInner() {
         </div>
 
         {msg.text && (
-          <div className="flex items-start justify-between gap-2">
+          // Fixed to the screen: staff press table buttons far down the page and must still see the answer.
+          <div role="status" className="fixed inset-x-4 bottom-4 z-50 mx-auto flex max-w-xl items-center gap-2 rounded-2xl bg-white p-2 pr-3 shadow-lg">
             <div className="flex-1"><Notice tone={msg.tone}>{msg.text}</Notice></div>
             <button onClick={() => setMsg({ tone: '', text: '' })} aria-label="Dismiss"><X size={16} /></button>
           </div>

@@ -410,8 +410,14 @@ export function endSession(state, { tableId }, now) {
   if (table.status !== 'occupied') throw new Error('Table is not occupied')
   const session = state.sessions.find((s) => s.id === table.sessionId)
   if (session) {
-    const unresolved = state.orders.some((o) => o.sessionId === session.id && (!['served', 'cancelled'].includes(o.status) || (o.status !== 'cancelled' && o.paymentStatus !== 'paid')))
-    if (unresolved) throw new Error('Resolve outstanding orders before closing this dining session')
+    const unresolved = state.orders.filter((o) => o.sessionId === session.id && (!['served', 'cancelled'].includes(o.status) || (o.status !== 'cancelled' && o.paymentStatus !== 'paid')))
+    if (unresolved.length) {
+      // Say exactly what is left, so staff know what to do next.
+      const dishes = state.tasks.filter((t) => unresolved.some((o) => o.id === t.orderId) && !['served', 'cancelled'].includes(t.status)).map((t) => t.itemName)
+      const unpaid = unresolved.filter((o) => o.paymentStatus !== 'paid').map((o) => o.orderNo)
+      const left = [dishes.length && `not served yet: ${dishes.join(', ')}`, unpaid.length && `not paid: order ${unpaid.join(', ')}`].filter(Boolean).join('; ')
+      throw new Error(`${table.id} cannot be closed. ${left ? left[0].toUpperCase() + left.slice(1) : 'An order is still open'}. Finish or cancel it first.`)
+    }
     session.status = 'ended'
     session.endedAt = now
     for (const request of state.serviceRequests || []) if (request.sessionId === session.id && request.status === 'open') { request.status = 'closed'; request.resolvedAt = now }
@@ -588,7 +594,7 @@ export function payOrder(state, { orderId, mode = 'demo', outcome = 'success', i
     orderId: order.id,
     amount: charge,
     currency: 'INR',
-    mode, // always 'demo' (simulated)
+    mode, // 'demo' (simulated) or 'razorpay_test' (set by the server only, after it has checked the payment)
     status: outcome === 'success' ? 'paid' : 'failed',
     idempotencyKey: idempotencyKey || null,
     providerPaymentId: providerPaymentId || null,
@@ -596,7 +602,7 @@ export function payOrder(state, { orderId, mode = 'demo', outcome = 'success', i
   }
 
   if (outcome !== 'success') {
-    payment.failureReason = 'Payment declined (simulated)'
+    payment.failureReason = mode === 'razorpay_test' ? 'Payment declined (Razorpay test mode)' : 'Payment declined (simulated)'
     state.payments.push(payment)
     order.lastPaymentFailure = now
     if (order.queueEntryId) notify(state, { kind: 'payment_failed', entryId: order.queueEntryId, orderId: order.id, body: `Payment for order ${order.orderNo} failed. No money was taken. Please retry.` }, now)

@@ -167,6 +167,12 @@ check('table for 2 goes to party of 2, not the group of 6', sug.entry.id === 'Q0
 throws('cannot give a 2-seater to 4 people', () => act('allocateTable', { entryId: 'Q023', tableId: 'T03' }, NOW + 3 * MIN), 'seats 2')
 const t4 = state.tables.find((t) => t.id === 'T04')
 state.sessions.find((s) => s.id === t4.sessionId).expectedDepartAt = NOW
+{
+  const s = createSeedState(NOW)
+  let msg = ''
+  try { ACTIONS.endSession(s, { tableId: 'T05' }, NOW) } catch (e) { msg = e.message }
+  check('a table with unfinished food stays open and says which dishes', msg.startsWith('T05 cannot be closed. Not served yet: ') && s.tables.find((t) => t.id === 'T05').status === 'occupied', msg)
+}
 act('endSession', { tableId: 'T04' }, NOW + 3 * MIN)
 housekeeping(state, NOW + 7 * MIN)
 const big = suggestEntryForTable(state, state.tables.find((t) => t.id === 'T04'))

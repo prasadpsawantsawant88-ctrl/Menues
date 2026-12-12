@@ -16,6 +16,7 @@ All settings are optional. Put them in `.env` (the launchers create it from [`.e
 | `MENUES_TIME_ZONE` | `Asia/Kolkata` | Calendar day used by the daily KPI feed |
 | `TRUSTED_PROXY_HOPS` | `1` on Render, else `0` | How many proxies in front of the server to trust when reading the visitor's address from `X-Forwarded-For` (used for rate limits). Leave unset on Render |
 | `MENUES_SPLIT_PAYMENTS` | `false` | Allows paying one order in several goes. Unfinished and not shown in any screen; leave off |
+| `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` | none | Turns on Razorpay in test mode ([details](integrations/razorpay-test-mode.md)). Both or neither; only `rzp_test_` keys are accepted |
 | `DATA_DIR` | `./data` | Where `demo-db.json`, `admin-secret.txt`, `dineflow.pid` and `server.log` live |
 | `CLOUDFLARED_BIN` | auto | Path to your own `cloudflared` program for `START_ONLINE` (otherwise the PATH, then an automatic download) |
 | `NO_BROWSER` | none | Set to `1` so the launchers do not open a browser |
@@ -47,5 +48,5 @@ Created by the server on first start and ignored by git. Contents:
 | `npm run launch` / `stop` / `reset` / `online` | The Node scripts behind the launchers in `scripts/launchers/` |
 | `npm run dev` | Vite dev server on port 5170 with `/api` proxied to the server on 5173. Without a running server the app uses browser-only local mode. |
 | `npm run build` | Production build into `dist/` (the server serves it) |
-| `npm test` | `test:engines` then `test:server` |
+| `npm test` | All the Node tests: engines, server, n8n workflow, Razorpay |
 | `npm run test:e2e` | Multi-device browser test; needs Playwright, which is not a declared dependency |
