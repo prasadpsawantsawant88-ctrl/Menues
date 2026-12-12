@@ -5,7 +5,7 @@ DineFlow talks to automation tools in two directions, and both are off unless co
 - **Alerts out.** The server POSTs a small JSON event to one webhook address whenever something the team should know about happens: a table is free, a dish is late, a payment failed, and so on. An n8n workflow (or a Power Automate flow) receives it and passes it on, for example to a Telegram group or a Google Sheet.
 - **KPIs in.** An automation tool can read one day's totals from `GET /api/integrations/daily-kpis`, for example to have Gemini write an end-of-day summary for the manager.
 
-Code: `server/alerts.mjs` (delivery), `checkAlerts()` and `sendAlert()` in `server/server.mjs` (when to alert), `src/lib/kpis.js` (the totals). Tests: `npm run test:server` and `npm run test:engines`.
+Code: `server/alerts.mjs` (delivery), `checkAlerts()` and `sendAlert()` in `server/server.mjs` (when to alert), `src/lib/kpis.js` (the totals). The ready-made n8n workflow: [integrations/n8n](../../integrations/n8n/README.md). Tests: `npm run test:server` and `npm run test:engines`.
 
 ## Settings
 
@@ -26,7 +26,7 @@ Every alert is one JSON POST:
 { "id": "3f2b0c1e-6a52-4f0e-9a7c-2d4f8b1e9c10", "event": "table_available", "restaurant": "Menues", "at": "2026-12-11T14:05:09.120Z", "table": "T04", "capacity": 4 }
 ```
 
-Headers: `Content-Type: application/json`, `X-Menues-Key` (when `ALERT_WEBHOOK_KEY` is set) and `X-Menues-Attempt` (1, 2 or 3).
+Headers: `Content-Type: application/json`, `X-Menues-Key` (when `ALERT_WEBHOOK_KEY` is set) and `X-Menues-Attempt` (1 to 4).
 
 | `event` | When | Extra fields |
 |---|---|---|
@@ -38,7 +38,7 @@ Headers: `Content-Type: application/json`, `X-Menues-Key` (when `ALERT_WEBHOOK_K
 
 **What an alert never contains:** phone numbers, names, personal-link secrets, PINs or customer ids. The tests check this.
 
-**Delivery.** The restaurant never waits for an alert, and a failed alert never affects the restaurant. A failed delivery (no answer within 10 s, or a non-2xx reply) is retried after 30 s and again 90 s later; this covers a free-tier n8n that has to wake up. A retry carries the **same `id`**, so the receiver should drop duplicates by `id`. At most 200 alerts wait for delivery at once; beyond that new ones are dropped. On the first check after a server start, existing table states and no-shows are remembered without alerting.
+**Delivery.** The restaurant never waits for an alert, and a failed alert never affects the restaurant. A failed delivery (no answer within 10 s, or a non-2xx reply) is retried after 30 s, then 90 s, then 120 s, about four minutes in all; a free-tier n8n that has gone to sleep can take two minutes to wake up. A retry carries the **same `id`**, so the receiver should drop duplicates by `id`. At most 200 alerts wait for delivery at once; beyond that new ones are dropped. On the first check after a server start, existing table states and no-shows are remembered without alerting.
 
 ### Triggering each alert live (class demo)
 

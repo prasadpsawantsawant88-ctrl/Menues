@@ -7,7 +7,7 @@
 // X-Menues-Key header, so the receiver can reject alerts that did not come from this app.
 import crypto from 'node:crypto'
 
-export const DEFAULT_RETRY_DELAYS_MS = [30_000, 90_000] // first try now, then after 30 s and 90 s more (~2 min in all)
+export const DEFAULT_RETRY_DELAYS_MS = [30_000, 90_000, 120_000] // first try now, then 30 s, 90 s and 120 s after each failure (~4 min in all): a sleeping free n8n can take 2 min to wake
 
 export function createAlertSender({
   url = '',

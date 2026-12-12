@@ -1,0 +1,381 @@
+{
+  "name": "Menues - Alerts router",
+  "nodes": [
+    {
+      "id": "5b1f0c52-0f0e-4c8e-9a53-3a0d3f3c1a01",
+      "name": "Alert from Menues",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        300
+      ],
+      "webhookId": "d7e8a0c4-6b3e-4f51-8a2b-6f1c9d2e7b10",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "menues-alerts",
+        "authentication": "headerAuth",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Menues alert key"
+        }
+      }
+    },
+    {
+      "id": "5b1f0c52-0f0e-4c8e-9a53-3a0d3f3c1a02",
+      "name": "Drop repeats",
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {
+        "operation": "removeItemsSeenInPreviousExecutions",
+        "logic": "removeItemsWithAlreadySeenKeyValues",
+        "dedupeValue": "={{ $json.body.id }}",
+        "options": {
+          "scope": "node",
+          "historySize": 5000
+        }
+      }
+    },
+    {
+      "id": "5b1f0c52-0f0e-4c8e-9a53-3a0d3f3c1a03",
+      "name": "Write the message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        300
+      ],
+      "parameters": {
+        "jsCode": "// Turns one Menues alert into a short message and decides who gets it.\n// Only ids (T04, Q024, order number) are used: never names or phone numbers.\nconst esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')\nconst groups = (n) => `${n} ${Number(n) === 1 ? 'group' : 'groups'}`\n\nreturn $input.all().map((item, index) => {\n  const a = item.json.body || {}\n  const now = new Date()\n  const at = new Date(a.at)\n  const delaySec = Number.isNaN(at.getTime()) ? null : Math.max(0, Math.round((now - at) / 1000))\n  const clock = (d) => d.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit' })\n  const stamp = (d) => d.toLocaleString('sv-SE', { timeZone: 'Asia/Kolkata' })\n  const where = a.table ? ` for table ${esc(a.table)}` : ''\n\n  let sendTo = 'Staff'\n  let title, detail\n  switch (a.event) {\n    case 'table_available':\n      title = `🟢 Table ${esc(a.table)} is free`\n      detail = `Seats ${esc(a.capacity)}. Ready for the next group.`\n      break\n    case 'kitchen_order_delayed':\n      title = `🟠 ${esc(a.dish)}${where} is running late`\n      detail = a.trigger === 'kitchen_flag'\n        ? `The kitchen added ${esc(a.minutesLate)} min${a.totalDelayMin > a.minutesLate ? ` (${esc(a.totalDelayMin)} min in total)` : ''}. Please tell the table.`\n        : `${esc(a.minutesLate)} min past its planned time. Please check with the kitchen.`\n      break\n    case 'queue_threshold_exceeded':\n      title = `🔵 Long queue: ${groups(esc(a.waiting))} waiting`\n      detail = `The alert level is ${esc(a.threshold)}. Please help turn tables.`\n      break\n    case 'customer_no_show':\n      title = `⚪ ${esc(a.token)} did not arrive`\n      detail = `Group of ${esc(a.partySize)}${a.table ? `, called to table ${esc(a.table)}` : ''}. They are out of the queue.`\n      break\n    case 'payment_failed':\n      sendTo = 'Manager'\n      title = `🔴 Payment failed on order ${esc(a.order)}`\n      detail = `${a.amount == null ? '' : `₹${esc(a.amount)}. `}No money was taken. Please help the guest pay again.`\n      break\n    default:\n      sendTo = 'Manager'\n      title = `❔ Unknown alert: ${esc(a.event || 'no event name')}`\n      detail = 'The app sent something this workflow does not know. Please check the workflow.'\n  }\n\n  const late = delaySec > 60 ? `\\n⏱ Arrived ${Math.round(delaySec / 60)} min late. It happened at ${clock(at)}.` : ''\n  return {\n    json: {\n      id: a.id,\n      event: a.event || 'unknown',\n      sendTo,\n      text: `<b>${title}</b>\\n${detail}${late}`,\n      logText: `${title}. ${detail}`.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'),\n      happenedAt: delaySec === null ? '' : stamp(at),\n      receivedAt: stamp(now),\n      delaySec,\n      attempt: Number(item.json.headers?.['x-menues-attempt'] || 1),\n    },\n    pairedItem: { item: index },\n  }\n})"
+      }
+    },
+    {
+      "id": "5b1f0c52-0f0e-4c8e-9a53-3a0d3f3c1a04",
+      "name": "For staff?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        720,
+        300
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.sendTo }}",
+              "rightValue": "Staff",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "5b1f0c52-0f0e-4c8e-9a53-3a0d3f3c1a05",
+      "name": "Telegram: staff group",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        960,
+        180
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "PASTE_STAFF_GROUP_CHAT_ID",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML",
+          "disable_web_page_preview": true
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "telegramApi": {
+          "name": "Menues Alerts Bot"
+        }
+      }
+    },
+    {
+      "id": "5b1f0c52-0f0e-4c8e-9a53-3a0d3f3c1a06",
+      "name": "Telegram: manager",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        960,
+        420
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "PASTE_MANAGER_CHAT_ID",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "parse_mode": "HTML",
+          "disable_web_page_preview": true
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "telegramApi": {
+          "name": "Menues Alerts Bot"
+        }
+      }
+    },
+    {
+      "id": "5b1f0c52-0f0e-4c8e-9a53-3a0d3f3c1a07",
+      "name": "Log to Google Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1200,
+        300
+      ],
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "PASTE_SHEET_ID"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Alerts"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Received": "={{ $('Write the message').item.json.receivedAt }}",
+            "Happened": "={{ $('Write the message').item.json.happenedAt }}",
+            "Delay (s)": "={{ $('Write the message').item.json.delaySec }}",
+            "Event": "={{ $('Write the message').item.json.event }}",
+            "Message": "={{ $('Write the message').item.json.logText }}",
+            "Sent to": "={{ $('Write the message').item.json.sendTo }}",
+            "Telegram": "={{ $json.ok === true || $json.result?.message_id ? 'Sent' : 'FAILED' }}",
+            "Attempt": "={{ $('Write the message').item.json.attempt }}",
+            "Alert id": "={{ $('Write the message').item.json.id }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Received",
+              "displayName": "Received",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Happened",
+              "displayName": "Happened",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Delay (s)",
+              "displayName": "Delay (s)",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Event",
+              "displayName": "Event",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Message",
+              "displayName": "Message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Sent to",
+              "displayName": "Sent to",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Telegram",
+              "displayName": "Telegram",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Attempt",
+              "displayName": "Attempt",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Alert id",
+              "displayName": "Alert id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "name": "Menues Google Sheets"
+        }
+      }
+    },
+    {
+      "id": "5b1f0c52-0f0e-4c8e-9a53-3a0d3f3c1a08",
+      "name": "Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -40
+      ],
+      "parameters": {
+        "width": 680,
+        "height": 260,
+        "content": "## Menues alerts router\nThe Menues app sends one JSON alert at a time. A wrong or missing `X-Menues-Key` is refused.\n\n- **Drop repeats:** the app retries while n8n is asleep, so the same alert can come twice. Same id = ignored.\n- **Staff group:** table free, dish late, long queue, no-show.\n- **Manager:** failed payment, or an alert this workflow does not know.\n- **Google Sheet:** one row per alert, with the delay in seconds and whether Telegram accepted it."
+      }
+    }
+  ],
+  "connections": {
+    "Alert from Menues": {
+      "main": [
+        [
+          {
+            "node": "Drop repeats",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Drop repeats": {
+      "main": [
+        [
+          {
+            "node": "Write the message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write the message": {
+      "main": [
+        [
+          {
+            "node": "For staff?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "For staff?": {
+      "main": [
+        [
+          {
+            "node": "Telegram: staff group",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Telegram: manager",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram: staff group": {
+      "main": [
+        [
+          {
+            "node": "Log to Google Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram: manager": {
+      "main": [
+        [
+          {
+            "node": "Log to Google Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Kolkata"
+  },
+  "pinData": {},
+  "active": false
+}

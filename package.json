@@ -12,8 +12,9 @@
     "build": "vite build",
     "test:engines": "node scripts/test-engines.mjs",
     "test:server": "node scripts/test-server.mjs",
+    "test:n8n": "node scripts/test-n8n.mjs",
     "test:e2e": "node scripts/e2e.cjs",
-    "test": "npm run test:engines && npm run test:server",
+    "test": "npm run test:engines && npm run test:server && npm run test:n8n",
     "online": "node scripts/online.mjs"
   },
   "dependencies": {
