@@ -193,7 +193,7 @@ function ServerStore({ children }) {
   const value = useMemo(() => {
     if (!state) return null
     return {
-      mode: 'server', state, act, resetDemo, online, connected: connected && online, config, auth, login, logout, verifyKioskPin, setSession,
+      mode: 'server', state, act, resetDemo, online, connected: connected && online, config, demoLogins: !!config?.demoLogins, auth, login, logout, verifyKioskPin, setSession,
       baseUrl: resolveBaseUrl(state.settings, config),
       syncStatus: connected ? 'live' : 'reconnecting',
     }
@@ -383,7 +383,7 @@ function LocalStore({ children }) {
   }, [adopt, schedulePush])
 
   const value = useMemo(
-    () => ({ mode: 'local', state, act, resetDemo, online, connected: online, config: null, auth, login, logout, verifyKioskPin, setSession, baseUrl: resolveBaseUrl(state.settings, null), syncStatus }),
+    () => ({ mode: 'local', state, act, resetDemo, online, connected: online, config: null, demoLogins: true, auth, login, logout, verifyKioskPin, setSession, baseUrl: resolveBaseUrl(state.settings, null), syncStatus }),
     [state, act, resetDemo, online, auth, login, logout, verifyKioskPin, setSession, syncStatus],
   )
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>

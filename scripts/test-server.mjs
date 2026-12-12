@@ -51,6 +51,7 @@ console.log('\nBasics')
 ok('health', (await api('GET', '/api/health')).json.ok)
 const cfg = (await api('GET', '/api/config')).json
 ok('config has public base url', !!cfg.publicBaseUrl && cfg.powerAutomate)
+ok('sign-in pages may list the demo PINs while they work', cfg.demoLogins === true)
 
 console.log('\nWhat each viewer receives')
 const pub = (await api('GET', '/api/state')).json
@@ -335,6 +336,13 @@ for (let i = 0; i < 16; i++) fromA.push(await joinFrom('198.51.100.1, 203.0.113.
 ok('one phone is limited to 15 sign-ups a minute', fromA.slice(0, 15).every((s) => s === 200) && fromA[15] === 429, fromA.join(','))
 ok('another phone behind the same proxy can still sign up', (await joinFrom('198.51.100.1, 203.0.113.8', 50)) === 200)
 ok('changing the forgeable left part does not help the limited phone', (await joinFrom('192.0.2.44, 203.0.113.7', 51)) === 429)
+
+console.log('\nChanged PINs')
+await stop()
+await start({ ADMIN_PIN: '48291736' })
+ok('demo PINs are no longer listed once any PIN is changed', (await api('GET', '/api/config')).json.demoLogins === false)
+ok('the old demo PIN stops working', (await login('admin', '9999')).r.status === 401)
+ok('the new PIN works', (await login('admin', '48291736')).r.status === 200)
 
 await stop()
 hook.close()

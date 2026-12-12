@@ -9,7 +9,7 @@ import { Modal, Notice } from './ui.jsx'
 // ───────── sign-in gate (checked on the DineFlow server; demo accounts are listed for convenience) ─────────
 
 export function RequireRole({ role, children }) {
-  const { auth, login } = useStore()
+  const { auth, login, demoLogins } = useStore()
   const [username, setUsername] = useState('')
   const [pin, setPin] = useState('')
   const [error, setError] = useState('')
@@ -33,13 +33,13 @@ export function RequireRole({ role, children }) {
         <div>
           <div className="mb-3"><Brand /></div>
           <h1 className="text-xl font-extrabold">{role === 'staff' ? 'Staff' : role === 'kitchen' ? 'Kitchen' : 'Admin'} sign-in</h1>
-          <p className="mt-1 text-sm text-muted">Demo accounts are listed below. Change the PINs in <code>.env</code> before using DineFlow anywhere other than a demo.</p>
+          <p className="mt-1 text-sm text-muted">{demoLogins ? <>Demo accounts are listed below. Change the PINs in <code>.env</code> before using DineFlow anywhere other than a demo.</> : 'Use the username and PIN given to you by the restaurant manager.'}</p>
         </div>
         <input className="input" placeholder="Username" value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" autoCapitalize="none" />
         <input className="input" placeholder="PIN" type="password" inputMode="numeric" value={pin} onChange={(e) => setPin(e.target.value)} autoComplete="current-password" />
         {error && <Notice tone="bad">{error}</Notice>}
         <button className="btn-primary w-full" disabled={busy}>{busy ? 'Checking…' : 'Sign in'}</button>
-        <div className="rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
+        {demoLogins && <div className="rounded-xl bg-slate-50 p-3 text-xs text-slate-600">
           <div className="mb-1 font-semibold">Demo credentials</div>
           {DEMO_ACCOUNTS.map((a) => (
             <div key={a.role}>
@@ -49,7 +49,7 @@ export function RequireRole({ role, children }) {
           <button type="button" className="mt-2 font-semibold text-brand-700 underline" onClick={() => { setUsername(quick.username); setPin(quick.pin) }}>
             Fill in {quick.username} credentials
           </button>
-        </div>
+        </div>}
         <Link to="/" className="block text-center text-sm text-muted hover:underline">← Back to restaurant</Link>
       </form>
     </div>

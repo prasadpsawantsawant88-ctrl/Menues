@@ -9,7 +9,7 @@ All settings are optional. Put them in `.env` (the launchers create it from [`.e
 | `PORT` | `5173` | Port the app runs on |
 | `HOST` | `0.0.0.0` | Interface to listen on (0.0.0.0 = reachable from phones) |
 | `PUBLIC_BASE_URL` | auto (Wi-Fi address) | Address printed in QR codes. Set for an https tunnel or hosted site. Admin, Kitchen & settings, *Public base URL* overrides it. |
-| `STAFF_PIN` / `KITCHEN_PIN` / `ADMIN_PIN` | 1111 / 2222 / 9999 | Sign-in PINs (usernames `staff`, `kitchen`, `admin`) |
+| `STAFF_PIN` / `KITCHEN_PIN` / `ADMIN_PIN` | 1111 / 2222 / 9999 | Sign-in PINs (usernames `staff`, `kitchen`, `admin`). The sign-in pages list the demo PINs only while all three are unchanged |
 | `ALERT_WEBHOOK_URL` | none | Enables alert webhooks to n8n or Power Automate ([alerts and KPI feed](integrations/alerts-and-kpis.md)). The old name `POWER_AUTOMATE_WEBHOOK_URL` still works. |
 | `ALERT_WEBHOOK_KEY` | none | Secret sent with every alert in `X-Menues-Key` (24+ characters) |
 | `INTEGRATION_API_KEY` | none | Secret a tool must send to read the daily KPI feed; unset = feed off (24+ characters) |

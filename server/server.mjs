@@ -49,6 +49,7 @@ const SECRET_FILE = path.join(DATA_DIR, 'admin-secret.txt')
 fs.mkdirSync(DATA_DIR, { recursive: true })
 
 const ACCOUNTS = DEMO_ACCOUNTS.map((a) => ({ ...a, pin: env[`${a.role.toUpperCase()}_PIN`] || a.pin }))
+const DEMO_LOGINS = ACCOUNTS.every((a, i) => a.pin === DEMO_ACCOUNTS[i].pin)
 const PUBLIC_DEPLOYMENT = env.MENUES_PUBLIC_DEPLOYMENT === 'true'
 if (PUBLIC_DEPLOYMENT) {
   if (!env.SUPABASE_URL || !(env.SUPABASE_SECRET_KEY || env.SUPABASE_SERVICE_ROLE_KEY)) throw new Error('Public deployment requires cloud storage')
@@ -416,6 +417,7 @@ async function handleApi(req, res, pathname) {
       lanUrls: lanUrls(),
       powerAutomate: !!WEBHOOK, // kept for older screens
       alerts: !!WEBHOOK,
+      demoLogins: DEMO_LOGINS, // the sign-in pages list the demo PINs only while those PINs really work
     })
   }
 

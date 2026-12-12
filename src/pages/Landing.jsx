@@ -6,7 +6,7 @@ import { predictWait } from '../lib/engines.js'
 import { StatusBanners, SyncBadge } from '../components/Layouts.jsx'
 
 export default function Landing() {
-  const { state } = useStore()
+  const { state, demoLogins } = useStore()
   const now = useNow(10000)
   const waiting = state.queue.filter((q) => q.status === 'waiting').length
   const p2 = predictWait(state, { partySize: 2 }, now)
@@ -66,7 +66,7 @@ export default function Landing() {
               )
             })}
           </div>
-          <p className="mt-2 text-xs text-slate-500">Demo logins: <code>staff / 1111</code> · <code>kitchen / 2222</code> · <code>admin / 9999</code> (admin can open every area).</p>
+          {demoLogins && <p className="mt-2 text-xs text-slate-500">Demo logins: <code>staff / 1111</code> · <code>kitchen / 2222</code> · <code>admin / 9999</code> (admin can open every area).</p>}
         </section>
 
         <section>
