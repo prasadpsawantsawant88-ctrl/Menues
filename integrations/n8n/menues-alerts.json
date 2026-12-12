@@ -53,7 +53,7 @@
         300
       ],
       "parameters": {
-        "jsCode": "// Turns one Menues alert into a short message and decides who gets it.\n// Only ids (T04, Q024, order number) are used: never names or phone numbers.\nconst esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')\nconst groups = (n) => `${n} ${Number(n) === 1 ? 'group' : 'groups'}`\n\nreturn $input.all().map((item, index) => {\n  const a = item.json.body || {}\n  const now = new Date()\n  const at = new Date(a.at)\n  const delaySec = Number.isNaN(at.getTime()) ? null : Math.max(0, Math.round((now - at) / 1000))\n  const clock = (d) => d.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit' })\n  const stamp = (d) => d.toLocaleString('sv-SE', { timeZone: 'Asia/Kolkata' })\n  const where = a.table ? ` for table ${esc(a.table)}` : ''\n\n  let sendTo = 'Staff'\n  let title, detail\n  switch (a.event) {\n    case 'table_available':\n      title = `🟢 Table ${esc(a.table)} is free`\n      detail = `Seats ${esc(a.capacity)}. Ready for the next group.`\n      break\n    case 'kitchen_order_delayed':\n      title = `🟠 ${esc(a.dish)}${where} is running late`\n      detail = a.trigger === 'kitchen_flag'\n        ? `The kitchen added ${esc(a.minutesLate)} min${a.totalDelayMin > a.minutesLate ? ` (${esc(a.totalDelayMin)} min in total)` : ''}. Please tell the table.`\n        : `${esc(a.minutesLate)} min past its planned time. Please check with the kitchen.`\n      break\n    case 'queue_threshold_exceeded':\n      title = `🔵 Long queue: ${groups(esc(a.waiting))} waiting`\n      detail = `The alert level is ${esc(a.threshold)}. Please help turn tables.`\n      break\n    case 'customer_no_show':\n      title = `⚪ ${esc(a.token)} did not arrive`\n      detail = `Group of ${esc(a.partySize)}${a.table ? `, called to table ${esc(a.table)}` : ''}. They are out of the queue.`\n      break\n    case 'payment_failed':\n      sendTo = 'Manager'\n      title = `🔴 Payment failed on order ${esc(a.order)}`\n      detail = `${a.amount == null ? '' : `₹${esc(a.amount)}. `}No money was taken. Please help the guest pay again.`\n      break\n    default:\n      sendTo = 'Manager'\n      title = `❔ Unknown alert: ${esc(a.event || 'no event name')}`\n      detail = 'The app sent something this workflow does not know. Please check the workflow.'\n  }\n\n  const late = delaySec > 60 ? `\\n⏱ Arrived ${Math.round(delaySec / 60)} min late. It happened at ${clock(at)}.` : ''\n  return {\n    json: {\n      id: a.id,\n      event: a.event || 'unknown',\n      sendTo,\n      text: `<b>${title}</b>\\n${detail}${late}`,\n      logText: `${title}. ${detail}`.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'),\n      happenedAt: delaySec === null ? '' : stamp(at),\n      receivedAt: stamp(now),\n      delaySec,\n      attempt: Number(item.json.headers?.['x-menues-attempt'] || 1),\n    },\n    pairedItem: { item: index },\n  }\n})"
+        "jsCode": "// Turns one Menues alert into a short message and decides who gets it.\n// Only ids (T04, Q024, order number) are used: never names or phone numbers.\nconst esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')\nconst groups = (n) => `${n} ${Number(n) === 1 ? 'group' : 'groups'}`\n\nreturn $input.all().map((item, index) => {\n  const a = item.json.body || {}\n  const now = new Date()\n  const at = new Date(a.at)\n  const delaySec = Number.isNaN(at.getTime()) ? null : Math.max(0, Math.round((now - at) / 1000))\n  const clock = (d) => d.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit' })\n  const where = a.table ? ` for table ${esc(a.table)}` : ''\n\n  let sendTo = 'Staff'\n  let title, detail\n  switch (a.event) {\n    case 'table_available':\n      title = `🟢 Table ${esc(a.table)} is free`\n      detail = `Seats ${esc(a.capacity)}. Ready for the next group.`\n      break\n    case 'kitchen_order_delayed':\n      title = `🟠 ${esc(a.dish)}${where} is running late`\n      detail = a.trigger === 'kitchen_flag'\n        ? `The kitchen added ${esc(a.minutesLate)} min${a.totalDelayMin > a.minutesLate ? ` (${esc(a.totalDelayMin)} min in total)` : ''}. Please tell the table.`\n        : `${esc(a.minutesLate)} min past its planned time. Please check with the kitchen.`\n      break\n    case 'queue_threshold_exceeded':\n      title = `🔵 Long queue: ${groups(esc(a.waiting))} waiting`\n      detail = `The alert level is ${esc(a.threshold)}. Please help turn tables.`\n      break\n    case 'customer_no_show':\n      title = `⚪ ${esc(a.token)} did not arrive`\n      detail = `Group of ${esc(a.partySize)}${a.table ? `, called to table ${esc(a.table)}` : ''}. They are out of the queue.`\n      break\n    case 'payment_failed':\n      sendTo = 'Manager'\n      title = `🔴 Payment failed on order ${esc(a.order)}`\n      detail = `${a.amount == null ? '' : `₹${esc(a.amount)}. `}No money was taken. Please help the guest pay again.`\n      break\n    default:\n      sendTo = 'Manager'\n      title = `❔ Unknown alert: ${esc(a.event || 'no event name')}`\n      detail = 'The app sent something this workflow does not know. Please check the workflow.'\n  }\n\n  const late = delaySec > 60 ? `\\n⏱ Arrived ${Math.round(delaySec / 60)} min late. It happened at ${clock(at)}.` : ''\n  return {\n    json: {\n      id: a.id,\n      event: a.event || 'unknown',\n      sendTo,\n      text: `<b>${title}</b>\\n${detail}${late}`,\n      logText: `${title}. ${detail}`.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'),\n      happenedAt: delaySec === null ? null : at.toISOString(),\n      receivedAt: now.toISOString(),\n      delaySec,\n      attempt: Number(item.json.headers?.['x-menues-attempt'] || 1),\n    },\n    pairedItem: { item: index },\n  }\n})"
       }
     },
     {
@@ -151,135 +151,135 @@
     },
     {
       "id": "5b1f0c52-0f0e-4c8e-9a53-3a0d3f3c1a07",
-      "name": "Log to Google Sheet",
-      "type": "n8n-nodes-base.googleSheets",
-      "typeVersion": 4.5,
+      "name": "Log the alert",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
       "position": [
         1200,
         300
       ],
       "parameters": {
-        "operation": "append",
-        "documentId": {
-          "__rl": true,
-          "mode": "id",
-          "value": "PASTE_SHEET_ID"
-        },
-        "sheetName": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
           "__rl": true,
           "mode": "name",
-          "value": "Alerts"
+          "value": "Menues Alert Log"
         },
         "columns": {
           "mappingMode": "defineBelow",
           "value": {
-            "Received": "={{ $('Write the message').item.json.receivedAt }}",
-            "Happened": "={{ $('Write the message').item.json.happenedAt }}",
-            "Delay (s)": "={{ $('Write the message').item.json.delaySec }}",
-            "Event": "={{ $('Write the message').item.json.event }}",
-            "Message": "={{ $('Write the message').item.json.logText }}",
-            "Sent to": "={{ $('Write the message').item.json.sendTo }}",
-            "Telegram": "={{ $json.ok === true || $json.result?.message_id ? 'Sent' : 'FAILED' }}",
-            "Attempt": "={{ $('Write the message').item.json.attempt }}",
-            "Alert id": "={{ $('Write the message').item.json.id }}"
+            "received": "={{ $('Write the message').item.json.receivedAt }}",
+            "happened": "={{ $('Write the message').item.json.happenedAt }}",
+            "delay_sec": "={{ $('Write the message').item.json.delaySec }}",
+            "event": "={{ $('Write the message').item.json.event }}",
+            "message": "={{ $('Write the message').item.json.logText }}",
+            "sent_to": "={{ $('Write the message').item.json.sendTo }}",
+            "telegram": "={{ $json.ok === true || $json.result?.message_id ? 'Sent' : 'FAILED' }}",
+            "attempt": "={{ $('Write the message').item.json.attempt }}",
+            "alert_id": "={{ $('Write the message').item.json.id }}"
           },
           "matchingColumns": [],
           "schema": [
             {
-              "id": "Received",
-              "displayName": "Received",
+              "id": "received",
+              "displayName": "received",
               "required": false,
               "defaultMatch": false,
               "display": true,
-              "type": "string",
-              "canBeUsedToMatch": true
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
             },
             {
-              "id": "Happened",
-              "displayName": "Happened",
+              "id": "happened",
+              "displayName": "happened",
               "required": false,
               "defaultMatch": false,
               "display": true,
-              "type": "string",
-              "canBeUsedToMatch": true
+              "type": "dateTime",
+              "readOnly": false,
+              "removed": false
             },
             {
-              "id": "Delay (s)",
-              "displayName": "Delay (s)",
+              "id": "delay_sec",
+              "displayName": "delay_sec",
               "required": false,
               "defaultMatch": false,
               "display": true,
-              "type": "string",
-              "canBeUsedToMatch": true
+              "type": "number",
+              "readOnly": false,
+              "removed": false
             },
             {
-              "id": "Event",
-              "displayName": "Event",
+              "id": "event",
+              "displayName": "event",
               "required": false,
               "defaultMatch": false,
               "display": true,
               "type": "string",
-              "canBeUsedToMatch": true
+              "readOnly": false,
+              "removed": false
             },
             {
-              "id": "Message",
-              "displayName": "Message",
+              "id": "message",
+              "displayName": "message",
               "required": false,
               "defaultMatch": false,
               "display": true,
               "type": "string",
-              "canBeUsedToMatch": true
+              "readOnly": false,
+              "removed": false
             },
             {
-              "id": "Sent to",
-              "displayName": "Sent to",
+              "id": "sent_to",
+              "displayName": "sent_to",
               "required": false,
               "defaultMatch": false,
               "display": true,
               "type": "string",
-              "canBeUsedToMatch": true
+              "readOnly": false,
+              "removed": false
             },
             {
-              "id": "Telegram",
-              "displayName": "Telegram",
+              "id": "telegram",
+              "displayName": "telegram",
               "required": false,
               "defaultMatch": false,
               "display": true,
               "type": "string",
-              "canBeUsedToMatch": true
+              "readOnly": false,
+              "removed": false
             },
             {
-              "id": "Attempt",
-              "displayName": "Attempt",
+              "id": "attempt",
+              "displayName": "attempt",
               "required": false,
               "defaultMatch": false,
               "display": true,
-              "type": "string",
-              "canBeUsedToMatch": true
+              "type": "number",
+              "readOnly": false,
+              "removed": false
             },
             {
-              "id": "Alert id",
-              "displayName": "Alert id",
+              "id": "alert_id",
+              "displayName": "alert_id",
               "required": false,
               "defaultMatch": false,
               "display": true,
               "type": "string",
-              "canBeUsedToMatch": true
+              "readOnly": false,
+              "removed": false
             }
-          ]
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
         },
-        "options": {
-          "cellFormat": "RAW"
-        }
+        "options": {}
       },
       "retryOnFail": true,
       "maxTries": 3,
-      "waitBetweenTries": 2000,
-      "credentials": {
-        "googleSheetsOAuth2Api": {
-          "name": "Menues Google Sheets"
-        }
-      }
+      "waitBetweenTries": 2000
     },
     {
       "id": "5b1f0c52-0f0e-4c8e-9a53-3a0d3f3c1a08",
@@ -293,7 +293,7 @@
       "parameters": {
         "width": 680,
         "height": 260,
-        "content": "## Menues alerts router\nThe Menues app sends one JSON alert at a time. A wrong or missing `X-Menues-Key` is refused.\n\n- **Drop repeats:** the app retries while n8n is asleep, so the same alert can come twice. Same id = ignored.\n- **Staff group:** table free, dish late, long queue, no-show.\n- **Manager:** failed payment, or an alert this workflow does not know.\n- **Google Sheet:** one row per alert, with the delay in seconds and whether Telegram accepted it."
+        "content": "## Menues alerts router\nThe Menues app sends one JSON alert at a time. A wrong or missing `X-Menues-Key` is refused.\n\n- **Drop repeats:** the app retries while n8n is asleep, so the same alert can come twice. Same id = ignored.\n- **Staff group:** table free, dish late, long queue, no-show.\n- **Manager:** failed payment, or an alert this workflow does not know.\n- **Alert log:** one row per alert, with the delay in seconds and whether Telegram accepted it."
       }
     }
   ],
@@ -353,7 +353,7 @@
       "main": [
         [
           {
-            "node": "Log to Google Sheet",
+            "node": "Log the alert",
             "type": "main",
             "index": 0
           }
@@ -364,7 +364,7 @@
       "main": [
         [
           {
-            "node": "Log to Google Sheet",
+            "node": "Log the alert",
             "type": "main",
             "index": 0
           }

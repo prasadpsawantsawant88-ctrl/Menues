@@ -1,6 +1,6 @@
 // Tests integrations/n8n/menues-alerts.json against the real Menues server, without n8n or any account.
 // A small stand-in reads the workflow file and runs it: the Code node and every {{ expression }} are the real ones,
-// while the key check, repeat filter, Telegram and Google Sheets are simple imitations that record what they get.
+// while the key check, repeat filter, Telegram and the log table are simple imitations that record what they get.
 // It proves the file's logic, not n8n itself: import it and repeat the live checks in integrations/n8n/README.md.
 // Run: npm run test:n8n
 import { spawn } from 'node:child_process'
@@ -49,7 +49,7 @@ const run = {
     telegram.push({ chat: n.parameters.chatId, text: evaluate(n.parameters.text, json, done) })
     return [{ ok: true, result: { message_id: telegram.length } }]
   },
-  'n8n-nodes-base.googleSheets': (n, json, done) => {
+  'n8n-nodes-base.dataTable': (n, json, done) => {
     sheet.push(Object.fromEntries(Object.entries(n.parameters.columns.value).map(([k, v]) => [k, evaluate(v, json, done)])))
     return [json]
   },
@@ -80,7 +80,7 @@ console.log('\nWorkflow file')
 ok('connects only nodes that exist', Object.entries(wf.connections).every(([from, c]) => node(from) && c.main.flat().every((t) => node(t.node))))
 ok('answers at once and asks for the key', start.parameters.responseMode === 'onReceived' && start.parameters.authentication === 'headerAuth')
 ok('holds credential names only', wf.nodes.every((n) => Object.values(n.credentials || {}).every((c) => Object.keys(c).join() === 'name')))
-ok('chat ids and the sheet id are blanks to fill in', wf.nodes.filter((n) => n.type.endsWith('.telegram')).every((n) => /^PASTE_/.test(n.parameters.chatId)) && node('Log to Google Sheet').parameters.documentId.value === 'PASTE_SHEET_ID')
+ok('chat ids are blanks to fill in', wf.nodes.filter((n) => n.type.endsWith('.telegram')).every((n) => /^PASTE_/.test(n.parameters.chatId)))
 ok('has nothing that looks like a token', !/\d{8,}:[\w-]{30,}|AIza[\w-]{30,}|eyJ[\w-]{20,}/.test(raw))
 
 // ───────── all five alerts, made by the real app ─────────
@@ -95,7 +95,7 @@ async function api(method, url, body, cookie) {
 const act = async (name, args, cookie) => (await api('POST', '/api/act', { name, args }, cookie)).json
 const state = async (cookie) => (await api('GET', '/api/state', null, cookie)).json
 const login = async (username, pin) => (await api('POST', '/api/login', { username, pin })).cookie
-const until = async (event, ms = 5000) => { for (let t = 0; t < ms; t += 100) { const r = sheet.find((x) => x.Event === event); if (r) return r; await wait(100) } return null }
+const until = async (event, ms = 5000) => { for (let t = 0; t < ms; t += 100) { const r = sheet.find((x) => x.event === event); if (r) return r; await wait(100) } return null }
 try {
   const admin = await login('admin', '9999'), staff = await login('staff', '1111'), kitchen = await login('kitchen', '2222')
   await act('updateSettings', { patch: { queueAlertThreshold: 3, graceMinutes: 0.02, autoNoShow: true } }, admin)
@@ -126,9 +126,9 @@ try {
 
 const EXPECT = { table_available: 'Staff', kitchen_order_delayed: 'Staff', queue_threshold_exceeded: 'Staff', customer_no_show: 'Staff', payment_failed: 'Manager' }
 for (const [event, to] of Object.entries(EXPECT)) {
-  const row = sheet.find((r) => r.Event === event)
-  const text = row && telegram.find((t) => t.text.includes(row.Message.split('. ')[0].replace(/&/g, '&amp;')))
-  ok(`${event} → ${to} chat, and a row in the sheet`, row?.['Sent to'] === to && row.Telegram === 'Sent' && row['Delay (s)'] >= 0 && row['Delay (s)'] < 10 && text?.chat === (to === 'Staff' ? 'PASTE_STAFF_GROUP_CHAT_ID' : 'PASTE_MANAGER_CHAT_ID'), JSON.stringify({ row, text }))
+  const row = sheet.find((r) => r.event === event)
+  const text = row && telegram.find((t) => t.text.includes(row.message.split('. ')[0].replace(/&/g, '&amp;')))
+  ok(`${event} → ${to} chat, and a row in the log`, row?.sent_to === to && row.telegram === 'Sent' && row.delay_sec >= 0 && row.delay_sec < 10 && text?.chat === (to === 'Staff' ? 'PASTE_STAFF_GROUP_CHAT_ID' : 'PASTE_MANAGER_CHAT_ID'), JSON.stringify({ row, text }))
   if (text) console.log('      ' + text.text.replace('\n', '  |  '))
 }
 ok('no phone numbers or guest names in any message or row', !/98[0-9]{8}|Test Guest/.test(JSON.stringify([telegram, sheet])))
@@ -148,16 +148,16 @@ asleep = true
 const sender = createAlertSender({ url: HOOK, key: KEY, retryDelaysMs: [150, 150], log: { warn() {} } })
 sender.send('table_available', { at: new Date().toISOString(), table: 'T11', capacity: 2 })
 await wait(80); asleep = false; await wait(400)
-ok('an alert sent while n8n sleeps arrives on the retry', sheet.at(-1).Message.includes('T11') && sheet.at(-1).Attempt === 2, JSON.stringify(sheet.at(-1)))
+ok('an alert sent while n8n sleeps arrives on the retry', sheet.at(-1).message.includes('T11') && sheet.at(-1).attempt === 2, JSON.stringify(sheet.at(-1)))
 await post(sample('late', { at: new Date(Date.now() - 150_000).toISOString() }))
 ok('a late alert says so', telegram.at(-1).text.includes('Arrived 3 min late'), telegram.at(-1).text)
 await post(sample('html', { event: 'kitchen_order_delayed', trigger: 'overdue', dish: 'Fish <b>& Chips', table: null, minutesLate: 4 }))
-ok('odd characters in a dish name cannot break the message', telegram.at(-1).text.includes('Fish &lt;b&gt;&amp; Chips') && sheet.at(-1).Message.includes('Fish <b>& Chips'), telegram.at(-1).text)
+ok('odd characters in a dish name cannot break the message', telegram.at(-1).text.includes('Fish &lt;b&gt;&amp; Chips') && sheet.at(-1).message.includes('Fish <b>& Chips'), telegram.at(-1).text)
 await post(sample('new', { event: 'something_new' }))
 ok('an unknown alert goes to the manager, not lost', telegram.at(-1).chat === 'PASTE_MANAGER_CHAT_ID')
 telegramUp = false
 await post(sample('tgdown'))
-ok('if Telegram fails, the sheet still records it as FAILED', sheet.at(-1)['Alert id'] === 'tgdown' && sheet.at(-1).Telegram === 'FAILED')
+ok('if Telegram fails, the log still records it as FAILED', sheet.at(-1).alert_id === 'tgdown' && sheet.at(-1).telegram === 'FAILED')
 ok('the workflow ran without errors', errors.length === 0, errors.join('; '))
 
 standIn.close()
